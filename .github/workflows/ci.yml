@@ -32,5 +32,8 @@ jobs:
       - name: Architecture Layer Boundary Audit
         run: python scripts/check_architecture_layers.py
 
+      - name: Generate Benchmark Fixtures
+        run: python scripts/generate_benchmark_pdfs.py
+
       - name: Run Pytest Suite
         run: pytest tests/ -v

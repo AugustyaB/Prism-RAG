@@ -637,7 +637,8 @@ def test_live_database_remains_clean_after_suite():
     from src.database.models import DocumentRecord, QueryTelemetry
 
     live_db_path = ROOT_DIR / "data" / "metadata.db"
-    assert live_db_path.exists(), "Live data/metadata.db must exist"
+    if not live_db_path.exists():
+        pytest.skip("No live database exists at data/metadata.db (clean CI environment).")
     live_engine = create_engine(f"sqlite:///{live_db_path.as_posix()}", connect_args={"check_same_thread": False})
     LiveSession = sessionmaker(bind=live_engine)
 

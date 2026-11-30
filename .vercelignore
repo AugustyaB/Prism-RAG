@@ -1,0 +1,20 @@
+# Exclude heavy local ML runtime dependencies from static Vercel deployment
+requirements.txt
+.venv/
+data/
+logs/
+tests/
+docs/
+scripts/
+src/agents/
+src/auth/
+src/database/
+src/embeddings/
+src/evaluation/
+src/generation/
+src/ingestion/
+src/jobs/
+src/retrieval/
+src/utils/
+src/api/server.py
+src/api/auth_routes.py
