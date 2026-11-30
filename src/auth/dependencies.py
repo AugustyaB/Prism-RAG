@@ -24,8 +24,24 @@ def get_current_user(
     db: Session = Depends(get_db),
 ) -> User:
     """FastAPI dependency resolving the authenticated User from Bearer token claims."""
-    # When auth is globally disabled and no token is supplied, return default admin user
-    if not settings.auth_enabled and token is None:
+    # When auth is globally disabled, never reject missing/expired tokens;
+    # still honor a valid Bearer token if supplied (e.g. demo persona switching),
+    # otherwise fall back cleanly to the default Admin account.
+    if not settings.auth_enabled:
+        if token:
+            try:
+                payload = decode_access_token(token)
+                user_id = payload.get("sub")
+                if user_id:
+                    user = (
+                        db.query(User)
+                        .filter((User.id == user_id) | (User.email == user_id))
+                        .first()
+                    )
+                    if user:
+                        return user
+            except Exception:
+                pass
         admin_user = db.query(User).filter(User.email == "admin@default.org").first()
         if admin_user:
             return admin_user

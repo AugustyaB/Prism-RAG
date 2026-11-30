@@ -166,8 +166,8 @@ class Settings(BaseSettings):
         description="Lifetime of issued access tokens in minutes",
     )
     auth_enabled: bool = Field(
-        default=True,
-        description="Enforce JWT authentication and tenant filtering",
+        default=False,
+        description="Enforce JWT authentication and tenant filtering (disabled for open access; set true to enforce RBAC)",
     )
     admin_master_reset_token: str = Field(
         default="ADMIN-MASTER-RESET-TOKEN-2026",

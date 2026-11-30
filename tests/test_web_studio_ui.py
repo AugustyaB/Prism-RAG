@@ -593,6 +593,43 @@ def test_offline_llm_extractive_fallback_synthesis(client: TestClient):
         assert not payload["abstained"]
 
 
+def test_open_access_auth_bypass_and_expired_token_resilience(client: TestClient):
+    """Verify open-access mode allows unauthenticated and expired-token requests without 401."""
+    from datetime import timedelta
+    from src.auth.security import create_access_token
+    from src.config import settings
+
+    assert settings.auth_enabled is False
+
+    # 1. Status endpoint exposes auth_enabled flag
+    status_resp = client.get("/api/config/llm-status")
+    assert status_resp.status_code == 200
+    assert status_resp.json().get("auth_enabled") is False
+
+    # 2. Unauthenticated /api/auth/me resolves to default Admin
+    me_no_auth = client.get("/api/auth/me")
+    assert me_no_auth.status_code == 200
+    assert me_no_auth.json()["email"] == "admin@default.org"
+    assert me_no_auth.json()["role"] == "ADMIN"
+
+    # 3. Expired JWT token in stale browser storage falls back to default Admin cleanly
+    expired_token = create_access_token(
+        {"sub": "default_admin", "org_id": "default_org", "role": "ADMIN"},
+        expires_delta=timedelta(minutes=-30),
+    )
+    me_expired = client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired_token}"})
+    assert me_expired.status_code == 200
+    assert me_expired.json()["email"] == "admin@default.org"
+
+    # 4. Unauthenticated document catalog & query endpoints succeed
+    docs_resp = client.get("/api/documents")
+    assert docs_resp.status_code == 200
+
+    js_text = client.get("/script.js").text
+    assert "resolveDemoPersonaUser" in js_text
+    assert "activateOpenSession" in js_text
+
+
 def test_live_database_remains_clean_after_suite():
     """Verify that test suite execution leaves zero dummy test_*.pdf records or mocked telemetry in live data/metadata.db."""
     from sqlalchemy import create_engine

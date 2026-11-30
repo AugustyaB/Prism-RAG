@@ -62,6 +62,7 @@ def setup_phase29_test_environment(tmp_path_factory):
 
     orig_url = settings.database_url
     orig_upload_dir = settings.pdf_upload_dir
+    orig_auth_enabled = settings.auth_enabled
     orig_engine = rel.engine
     orig_session = rel.SessionLocal
 
@@ -69,6 +70,7 @@ def setup_phase29_test_environment(tmp_path_factory):
     test_upload_dir.mkdir(parents=True, exist_ok=True)
     settings.database_url = test_db_url
     settings.pdf_upload_dir = test_upload_dir
+    settings.auth_enabled = True
     test_engine = create_engine(test_db_url, connect_args={"check_same_thread": False})
     test_session_maker = sessionmaker(
         bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False
@@ -100,6 +102,7 @@ def setup_phase29_test_environment(tmp_path_factory):
     srv.app.dependency_overrides.pop(get_db, None)
     settings.database_url = orig_url
     settings.pdf_upload_dir = orig_upload_dir
+    settings.auth_enabled = orig_auth_enabled
     rel.engine = orig_engine
     rel.SessionLocal = orig_session
     srv.SessionLocal = orig_session

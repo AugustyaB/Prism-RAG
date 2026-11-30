@@ -265,6 +265,7 @@ def get_llm_status(
 
     return {
         "active_provider": settings.llm_provider,
+        "auth_enabled": settings.auth_enabled,
         "providers": {
             "lmstudio": {
                 "available": lmstudio_alive,
