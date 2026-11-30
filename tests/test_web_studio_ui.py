@@ -574,7 +574,35 @@ def test_offline_llm_extractive_fallback_synthesis(client: TestClient):
     mock_failing_gen.model_name = "gpt-oss-20b"
     mock_failing_gen.generate.side_effect = ConnectionError("Error connecting to LM Studio at http://127.0.0.1:1234")
 
-    with patch("src.api.server.get_generator", return_value=mock_failing_gen):
+    mock_outcome = {
+        "context": "--- Document: tech_manual.pdf (Page 1) ---\nCluster communication uses gRPC over TCP port 9093.",
+        "results": [
+            {
+                "text": "Cluster communication uses gRPC over TCP port 9093.",
+                "parent_id": "tech-p1",
+                "score": 0.92,
+                "metadata": {
+                    "source_pdf": "tech_manual.pdf",
+                    "page_number": 1,
+                    "page_end": 1,
+                    "parent_id": "tech-p1",
+                    "file_hash": "tech-manual-hash",
+                    "contextual_header": "[Document: tech_manual.pdf | Page: 1]",
+                },
+            }
+        ],
+        "abstained": False,
+        "abstention_reason": None,
+        "top_score": 0.92,
+        "mode": "hybrid_rerank",
+        "multi_query": {"decomposed": False, "sub_queries": []},
+        "crag": {"grade": "high", "action": "proceed"},
+    }
+
+    with (
+        patch("src.api.server.get_generator", return_value=mock_failing_gen),
+        patch("src.retrieval.retriever.Retriever.retrieve", return_value=mock_outcome),
+    ):
         resp = client.post(
             "/api/query",
             headers=admin_headers,

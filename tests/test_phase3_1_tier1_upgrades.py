@@ -300,13 +300,83 @@ def test_offline_local_generators_stream_gracefully():
 
 
 @pytest.fixture
-def test_client():
-    from src.auth.security import seed_demo_accounts
+def test_client(tmp_path):
+    from unittest.mock import patch
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    import src.database.relational as rel
+    import src.api.server as srv
+    import src.auth.security as sec
+    import src.jobs.ingestion_worker as ing
+    from src.config import settings
 
-    seed_demo_accounts()
+    db_file = tmp_path / "tier1_test_metadata.db"
+    test_db_url = f"sqlite:///{db_file}"
+    orig_url = settings.database_url
+    orig_engine = rel.engine
+    orig_session = rel.SessionLocal
+
+    settings.database_url = test_db_url
+    test_engine = create_engine(test_db_url, connect_args={"check_same_thread": False})
+    test_session_maker = sessionmaker(
+        bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False
+    )
+
+    rel.engine = test_engine
+    rel.SessionLocal = test_session_maker
+    srv.SessionLocal = test_session_maker
+    srv.db_session_factory = test_session_maker
+    sec.SessionLocal = test_session_maker
+    ing.SessionLocal = test_session_maker
+
+    def _override_get_db():
+        with test_session_maker() as s:
+            yield s
+
+    app.dependency_overrides[rel.get_db] = _override_get_db
+    rel.init_db()
+    sec.seed_demo_accounts()
     reset_semantic_cache()
-    client = TestClient(app)
-    return client
+
+    mock_outcome = {
+        "context": "--- Document: spec.pdf (Page 1) ---\nReciprocal Rank Fusion (k=60) combines sparse and dense rankings.",
+        "results": [
+            {
+                "text": "Reciprocal Rank Fusion (k=60) combines sparse and dense rankings.",
+                "parent_id": "spec-p1",
+                "score": 0.91,
+                "metadata": {
+                    "source_pdf": "spec.pdf",
+                    "page_number": 1,
+                    "page_end": 1,
+                    "parent_id": "spec-p1",
+                    "file_hash": "spec-hash-01",
+                    "contextual_header": "[Document: spec.pdf | Page: 1]",
+                },
+            }
+        ],
+        "abstained": False,
+        "abstention_reason": None,
+        "top_score": 0.91,
+        "mode": "vector_only",
+        "multi_query": {"decomposed": False, "sub_queries": []},
+        "crag": {"grade": "high", "action": "proceed"},
+    }
+
+    try:
+        with patch("src.retrieval.retriever.Retriever.retrieve", return_value=mock_outcome):
+            yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(rel.get_db, None)
+        settings.database_url = orig_url
+        rel.engine = orig_engine
+        rel.SessionLocal = orig_session
+        srv.SessionLocal = orig_session
+        srv.db_session_factory = orig_session
+        sec.SessionLocal = orig_session
+        ing.SessionLocal = orig_session
+        test_engine.dispose()
+        reset_semantic_cache()
 
 
 def test_query_stream_sse_endpoint(test_client):

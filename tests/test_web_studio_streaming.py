@@ -100,7 +100,32 @@ def setup_streaming_test_env(tmp_path_factory):
 @pytest.fixture
 def client():
     rate_limiter.reset()
-    return TestClient(app)
+    mock_outcome = {
+        "context": "--- Document: architecture.pdf (Page 2) ---\nReciprocal Rank Fusion (k=60) combines sparse BM25+ and dense BGE vectors cleanly.",
+        "results": [
+            {
+                "text": "Reciprocal Rank Fusion (k=60) combines sparse BM25+ and dense BGE vectors cleanly.",
+                "parent_id": "arch-p2",
+                "score": 0.94,
+                "metadata": {
+                    "source_pdf": "architecture.pdf",
+                    "page_number": 2,
+                    "page_end": 2,
+                    "parent_id": "arch-p2",
+                    "file_hash": "arch-hash-01",
+                    "contextual_header": "[Document: architecture.pdf | Page: 2]",
+                },
+            }
+        ],
+        "abstained": False,
+        "abstention_reason": None,
+        "top_score": 0.94,
+        "mode": "vector_only",
+        "multi_query": {"decomposed": False, "sub_queries": []},
+        "crag": {"grade": "high", "action": "proceed"},
+    }
+    with patch("src.retrieval.retriever.Retriever.retrieve", return_value=mock_outcome):
+        yield TestClient(app)
 
 
 def auth_header_for(email="admin@default.org", org_id="default_org", role="ADMIN") -> dict[str, str]:
