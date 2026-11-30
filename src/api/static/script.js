@@ -528,17 +528,17 @@ async function loginPersona(personaKey) {
 
     const data = await safeParseJson(res);
     if (!res.ok || !data || !data.user) {
-      // Static online host without /api/auth backend: enter open-access showcase seamlessly
-      if (isCloudShowcase() || res.status === 404 || res.status === 405 || res.ok) {
-        state.token = null;
-        activateOpenSession(
-          resolveDemoPersonaUser(personaKey),
-          personaKey,
-          isCloudShowcase() ? 'Live Web Demo' : 'Open Access'
-        );
+      if (res.status === 401 && !isCloudShowcase()) {
+        setConnectionStatus(false, 'Auth Error');
         return;
       }
-      setConnectionStatus(false, 'Auth Error');
+      // Static host or open-access mode: switch persona cleanly without auth blocking
+      state.token = null;
+      activateOpenSession(
+        resolveDemoPersonaUser(personaKey),
+        personaKey,
+        isCloudShowcase() ? 'Live Web Demo' : 'Open Access'
+      );
       return;
     }
 
