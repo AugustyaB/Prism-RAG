@@ -153,18 +153,13 @@ def _call_gemini(api_key: str, query: str, context: str) -> str:
 
 # --- Endpoints ---
 
-@app.get("/health")
-@app.get("/api/health")
-def health():
-    return {"status": "ok", "version": "3.0.0", "mode": "vercel_cloud_showcase"}
-
-
 @app.get("/api/config/llm-status")
 def llm_status(x_gemini_api_key: Optional[str] = Header(None)):
     has_env_key = bool(os.environ.get("DEMO_GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY"))
     has_visitor_key = bool(x_gemini_api_key)
     return {
         "active_provider": "gemini",
+        "auth_enabled": False,
         "providers": {
             "gemini": {
                 "configured": has_env_key or has_visitor_key,
