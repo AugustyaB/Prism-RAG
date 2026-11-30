@@ -445,6 +445,51 @@ async function checkLlmStatus() {
   }
 }
 
+function resolveDemoPersonaUser(personaKey = 'admin_default') {
+  const creds = DEMO_PERSONAS[personaKey] || DEMO_PERSONAS.admin_default;
+  const email = creds.email;
+  const org_id = email.includes('tenant_b') ? 'tenant_b' : 'default_org';
+  let role = 'ADMIN';
+  if (email.startsWith('manager')) role = 'MANAGER';
+  else if (email.startsWith('analyst')) role = 'ANALYST';
+  else if (email.startsWith('viewer')) role = 'VIEWER';
+  const clearances =
+    role === 'ADMIN' || role === 'MANAGER'
+      ? ['PUBLIC', 'ORG', 'RESTRICTED']
+      : role === 'ANALYST'
+        ? ['PUBLIC', 'ORG']
+        : ['PUBLIC'];
+  return {
+    id: `open-${role.toLowerCase()}-${org_id}`,
+    email,
+    org_id,
+    role,
+    clearances,
+  };
+}
+
+function activateOpenSession(user, personaKey = null, statusLabel = 'Connected') {
+  state.currentUser = user;
+
+  const loginGate = document.getElementById('login-gate-overlay');
+  if (loginGate) loginGate.classList.add('hidden');
+
+  setConnectionStatus(true, statusLabel);
+  updateActiveUserBadge(user);
+  applyRolePermissions(user);
+
+  const matchedKey =
+    personaKey ||
+    Object.keys(DEMO_PERSONAS).find((k) => DEMO_PERSONAS[k].email === user.email) ||
+    null;
+
+  if (matchedKey) {
+    document.querySelectorAll('.persona-btn[data-persona]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.persona === matchedKey);
+    });
+  }
+}
+
 async function loginPersona(personaKey) {
   const credentials = DEMO_PERSONAS[personaKey];
   if (!credentials) return;
@@ -480,26 +525,29 @@ async function loginPersona(personaKey) {
       });
     }
 
-    if (!res.ok) {
-      setConnectionStatus(false, 'Auth Error');
+    const data = await safeParseJson(res);
+    if (!res.ok || !data || !data.user) {
+      state.token = null;
+      activateOpenSession(
+        resolveDemoPersonaUser(personaKey),
+        personaKey,
+        isCloudShowcase() ? 'Live Web Demo' : 'Open Access'
+      );
       return;
     }
 
-    const data = await res.json();
     state.token = data.access_token;
-    state.currentUser = data.user;
 
     const rememberCb = document.getElementById('login-remember-me');
     if (!rememberCb || rememberCb.checked || localStorage.getItem('rag_access_token')) {
       localStorage.setItem('rag_access_token', data.access_token);
     }
 
-    const loginGate = document.getElementById('login-gate-overlay');
-    if (loginGate) loginGate.classList.add('hidden');
-
-    setConnectionStatus(true, 'Connected');
-    updateActiveUserBadge(state.currentUser);
-    applyRolePermissions(state.currentUser);
+    activateOpenSession(
+      data.user,
+      personaKey,
+      isCloudShowcase() ? 'Live Web Demo' : 'Connected'
+    );
 
     // Visually indicate tenant context switch in workspace
     const chatHistory = document.getElementById('chat-history');
@@ -2209,49 +2257,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async checkStoredSession() {
       const savedToken = localStorage.getItem('rag_access_token');
-      if (!savedToken) {
-        if (isCloudShowcase()) {
-          // Zero-friction instant access for Cloud Showcase visitors
-          await loginPersona('admin_default');
-          return;
-        }
-        this.show();
-        return;
-      }
+      const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
 
       try {
-        const res = await fetch('/api/auth/me', {
-          headers: {
-            'Authorization': `Bearer ${savedToken}`,
-          },
-        });
+        const res = await fetch('/api/auth/me', { headers });
         if (res.ok) {
           const user = await safeParseJson(res);
-          state.token = savedToken;
-          state.currentUser = user;
-          setConnectionStatus(true, 'Connected');
-          updateActiveUserBadge(user);
-          applyRolePermissions(user);
-          await loadDocumentCatalog();
-          await ChatSessionController.syncSession();
-          this.hide();
-
-          // Highlight persona button if matching
-          Object.entries(DEMO_PERSONAS).forEach(([k, creds]) => {
-            if (creds.email === user.email) {
-              document.querySelectorAll('.persona-btn[data-persona]').forEach((b) => {
-                b.classList.toggle('active', b.dataset.persona === k);
-              });
-            }
-          });
-          return;
+          if (user && user.email) {
+            state.token = savedToken || null;
+            activateOpenSession(
+              user,
+              null,
+              isCloudShowcase() ? 'Live Web Demo' : 'Connected'
+            );
+            await loadDocumentCatalog();
+            await ChatSessionController.syncSession();
+            return;
+          }
         }
       } catch (err) {
-        console.warn('Stored token validation error:', err);
+        console.warn('Open-access session check fallback:', err);
       }
 
       localStorage.removeItem('rag_access_token');
-      this.show();
+      state.token = null;
+      activateOpenSession(
+        resolveDemoPersonaUser('admin_default'),
+        'admin_default',
+        isCloudShowcase() ? 'Live Web Demo' : 'Open Access'
+      );
+      try {
+        await loadDocumentCatalog();
+        await ChatSessionController.syncSession();
+      } catch (_ignored) {}
     },
 
     wireListeners() {
