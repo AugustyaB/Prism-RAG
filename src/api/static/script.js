@@ -58,6 +58,10 @@ const state = {
   capabilitiesLoaded: false,
   demoIndex: null,
   demoIndexPromise: null,
+  showcaseUploads: {
+    documents: [],
+    chunks: [],
+  },
   activeQueryAbortController: null,
   isSubmittingQuery: false,
 };
@@ -464,9 +468,13 @@ function applyRolePermissions(user) {
   const dropzoneText = dropZone ? dropZone.querySelector('.dropzone-text') : null;
 
   const roleUpper = user && user.role ? user.role.toUpperCase() : '';
+  const authEnforced = Boolean(state.capabilities && state.capabilities.auth_enabled === true);
+  const staticMode = isCloudShowcase();
   const serverUploadAllowed = !state.capabilities || state.capabilities.upload_enabled !== false;
-  const canUpload = Boolean(serverUploadAllowed && ['ADMIN', 'MANAGER'].includes(roleUpper));
-  const isAdmin = roleUpper === 'ADMIN' && serverUploadAllowed;
+  const canUpload = Boolean(
+    serverUploadAllowed && (!authEnforced || ['ADMIN', 'MANAGER'].includes(roleUpper))
+  );
+  const isAdmin = (!authEnforced || roleUpper === 'ADMIN') && serverUploadAllowed;
 
   if (dropZone) {
     dropZone.classList.toggle('disabled', !canUpload);
@@ -476,15 +484,18 @@ function applyRolePermissions(user) {
   }
   if (dropzoneText) {
     if (!serverUploadAllowed) {
-      dropzoneText.textContent = 'Static Showcase: PDF upload disabled';
+      dropzoneText.textContent = 'Static Showcase: Upload disabled';
+    } else if (canUpload) {
+      dropzoneText.textContent = staticMode
+        ? 'Drag and drop PDF, TXT, or MD files here'
+        : 'Drag and drop PDF here';
     } else {
-      dropzoneText.textContent = canUpload
-        ? 'Drag and drop PDF here'
-        : 'Upload restricted (ADMIN / MANAGER only)';
+      dropzoneText.textContent = 'Upload restricted (ADMIN / MANAGER only)';
     }
   }
   if (fileInput) {
     fileInput.disabled = !canUpload;
+    fileInput.accept = staticMode ? '.pdf,.txt,.md' : '.pdf';
   }
   if (docVisibility) {
     docVisibility.disabled = !canUpload;
@@ -600,9 +611,12 @@ async function loginPersona(personaKey) {
     btn.classList.toggle('active', btn.dataset.persona === personaKey);
   });
 
-  if (state.capabilities && state.capabilities.mode === 'static_showcase') {
+  const authEnforced = Boolean(state.capabilities && state.capabilities.auth_enabled === true);
+  if (isCloudShowcase() || !authEnforced) {
+    safeStorageRemove('rag_access_token');
     state.token = null;
-    activateOpenSession(resolveDemoPersonaUser(personaKey), personaKey, 'Cloud Showcase');
+    const statusLabel = isCloudShowcase() ? 'Cloud Showcase' : 'Open Access';
+    activateOpenSession(resolveDemoPersonaUser(personaKey), personaKey, statusLabel);
     const chatHistory = document.getElementById('chat-history');
     if (chatHistory) {
       chatHistory.innerHTML = `
@@ -614,11 +628,14 @@ async function loginPersona(personaKey) {
             </svg>
           </div>
           <h2>Ready to analyze</h2>
-          <p>Switched to <strong>${escapeHtml(credentials.label)}</strong> (Tenant: <code>${escapeHtml(state.currentUser.org_id)}</code>, Tier: <code>${escapeHtml(state.currentUser.role)}</code>) in Cloud Showcase mode.</p>
+          <p>Switched to <strong>${escapeHtml(credentials.label)}</strong> (Tenant: <code>${escapeHtml(state.currentUser.org_id)}</code>, Tier: <code>${escapeHtml(state.currentUser.role)}</code>) in ${escapeHtml(statusLabel)} mode.</p>
         </div>
       `;
     }
     await loadDocumentCatalog();
+    if (typeof ChatSessionController !== 'undefined' && ChatSessionController.canUseSessions && ChatSessionController.canUseSessions()) {
+      await ChatSessionController.syncSession();
+    }
     return;
   }
 
@@ -1019,12 +1036,708 @@ function startJobPolling(jobId) {
   state.pollingTimeouts[jobId] = setTimeout(pollIteration, 400);
 }
 
+function getSupportedShowcaseFileType(file) {
+  const name = (file && file.name ? file.name : '').toLowerCase();
+  const type = (file && file.type ? file.type : '').toLowerCase();
+  if (type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
+  if (type === 'text/markdown' || name.endsWith('.md')) return 'md';
+  if (type === 'text/plain' || name.endsWith('.txt')) return 'txt';
+  return null;
+}
+
+async function computeSha256Hex(arrayBuffer) {
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
+    const hashBuf = await crypto.subtle.digest('SHA-256', arrayBuffer);
+    return Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  const bytes = new Uint8Array(arrayBuffer);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < bytes.length; i += 1) {
+    h1 = Math.imul(h1 ^ bytes[i], 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ bytes[i], 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}${bytes.length.toString(16).padStart(8, '0')}`;
+}
+
+function bytesToLatin1(bytes) {
+  const chunkSize = 0x8000;
+  let out = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    out += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
+  return out;
+}
+
+function decodeByteArrayToText(bytes) {
+  if (!bytes || bytes.length === 0) return '';
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch (_) {
+    try {
+      return new TextDecoder('windows-1252').decode(bytes);
+    } catch (_) {
+      return bytesToLatin1(bytes);
+    }
+  }
+}
+
+async function inflatePdfBytes(rawBytes) {
+  if (typeof DecompressionStream === 'undefined') return null;
+  for (const format of ['deflate', 'deflate-raw']) {
+    try {
+      const stream = new Blob([rawBytes]).stream().pipeThrough(new DecompressionStream(format));
+      const buf = await new Response(stream).arrayBuffer();
+      return new Uint8Array(buf);
+    } catch (_) {
+      // Try raw deflate stream if zlib wrapper header is missing
+    }
+  }
+  return null;
+}
+
+function decodeHexToUnicode(hex) {
+  const clean = String(hex || '').replace(/[^0-9A-Fa-f]/g, '');
+  if (!clean) return '';
+  if (clean.length === 4 || clean.toUpperCase().startsWith('FEFF')) {
+    const start = clean.toUpperCase().startsWith('FEFF') ? 4 : 0;
+    let out = '';
+    for (let i = start; i + 3 < clean.length; i += 4) {
+      const code = parseInt(clean.slice(i, i + 4), 16);
+      if (code > 0) out += String.fromCharCode(code);
+    }
+    if (out) return out;
+  }
+  const len = Math.floor(clean.length / 2);
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i += 1) {
+    bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return decodeByteArrayToText(bytes);
+}
+
+function parseToUnicodeCmap(cmapText, cmap) {
+  const bfcharBlocks = cmapText.matchAll(/beginbfchar([\s\S]*?)endbfchar/g);
+  for (const blk of bfcharBlocks) {
+    const pairs = blk[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g);
+    for (const p of pairs) {
+      cmap.set(p[1].toUpperCase(), decodeHexToUnicode(p[2]));
+    }
+  }
+  const bfrangeBlocks = cmapText.matchAll(/beginbfrange([\s\S]*?)endbfrange/g);
+  for (const blk of bfrangeBlocks) {
+    const lines = blk[1].split(/\r?\n/);
+    for (const line of lines) {
+      const m = line.match(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/);
+      if (!m) continue;
+      const start = parseInt(m[1], 16);
+      const end = parseInt(m[2], 16);
+      let dst = parseInt(m[3], 16);
+      const width = m[1].length;
+      if (Number.isFinite(start) && Number.isFinite(end) && end >= start && end - start <= 512) {
+        for (let code = start; code <= end; code += 1, dst += 1) {
+          cmap.set(code.toString(16).toUpperCase().padStart(width, '0'), String.fromCodePoint(dst));
+        }
+      }
+    }
+  }
+}
+
+function decodePdfLiteralString(raw) {
+  const bytes = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (ch === '\\' && i + 1 < raw.length) {
+      const next = raw[i + 1];
+      if (next === 'n') { bytes.push(10); i += 1; continue; }
+      if (next === 'r') { bytes.push(13); i += 1; continue; }
+      if (next === 't') { bytes.push(9); i += 1; continue; }
+      if (next === 'b') { bytes.push(8); i += 1; continue; }
+      if (next === 'f') { bytes.push(12); i += 1; continue; }
+      if (next === '\r' && raw[i + 2] === '\n') { i += 2; continue; }
+      if (next === '\n' || next === '\r') { i += 1; continue; }
+      if (/[0-7]/.test(next)) {
+        const oct = raw.slice(i + 1, i + 4).match(/^[0-7]{1,3}/)[0];
+        bytes.push(parseInt(oct, 8) & 0xff);
+        i += oct.length;
+        continue;
+      }
+      bytes.push(next.charCodeAt(0) & 0xff);
+      i += 1;
+      continue;
+    }
+    bytes.push(ch.charCodeAt(0) & 0xff);
+  }
+  return decodeByteArrayToText(new Uint8Array(bytes));
+}
+
+function decodePdfHexString(hexRaw, cmap) {
+  const clean = String(hexRaw || '').replace(/[^0-9A-Fa-f]/g, '');
+  if (!clean) return '';
+  if (clean.toUpperCase().startsWith('FEFF')) {
+    return decodeHexToUnicode(clean);
+  }
+  if (cmap && cmap.size > 0 && clean.length >= 4 && clean.length % 4 === 0) {
+    const tokens = [];
+    let matched = 0;
+    for (let i = 0; i < clean.length; i += 4) {
+      const k = clean.slice(i, i + 4).toUpperCase();
+      tokens.push(k);
+      if (cmap.has(k)) matched += 1;
+    }
+    if (tokens.length > 0 && matched / tokens.length >= 0.75) {
+      return tokens.map((k) => cmap.get(k) ?? decodeHexToUnicode(k)).join('');
+    }
+  }
+  const byteLen = Math.floor(clean.length / 2);
+  const bytes = new Uint8Array(byteLen);
+  for (let i = 0; i < byteLen; i += 1) {
+    bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return decodeByteArrayToText(bytes);
+}
+
+function extractTextFromContentStream(streamStr, cmap) {
+  let i = 0;
+  const len = streamStr.length;
+  const operands = [];
+  let inArray = false;
+  let arrayItems = [];
+  let inText = false;
+  let hadTextOps = false;
+  let out = '';
+
+  const pushToken = (tok) => {
+    if (inArray) arrayItems.push(tok);
+    else operands.push(tok);
+  };
+  const decodeTok = (tok) => {
+    if (!tok) return '';
+    if (tok.type === 'str') return decodePdfLiteralString(tok.value);
+    if (tok.type === 'hex') return decodePdfHexString(tok.value, cmap);
+    return '';
+  };
+  const ensureGap = (sep = ' ') => {
+    if (out.length > 0 && !/\s$/.test(out)) out += sep;
+  };
+
+  while (i < len) {
+    const ch = streamStr[i];
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+    if (ch === '%') {
+      const nl = streamStr.indexOf('\n', i);
+      i = nl === -1 ? len : nl + 1;
+      continue;
+    }
+    if (ch === '(') {
+      let depth = 1;
+      let start = i + 1;
+      let j = start;
+      while (j < len && depth > 0) {
+        const c = streamStr[j];
+        if (c === '\\') { j += 2; continue; }
+        if (c === '(') depth += 1;
+        else if (c === ')') depth -= 1;
+        j += 1;
+      }
+      pushToken({ type: 'str', value: streamStr.slice(start, depth === 0 ? j - 1 : j) });
+      i = j;
+      continue;
+    }
+    if (ch === '<') {
+      if (streamStr[i + 1] === '<') { i += 2; continue; }
+      const end = streamStr.indexOf('>', i + 1);
+      if (end === -1) break;
+      pushToken({ type: 'hex', value: streamStr.slice(i + 1, end) });
+      i = end + 1;
+      continue;
+    }
+    if (ch === '>' && streamStr[i + 1] === '>') {
+      i += 2;
+      continue;
+    }
+    if (ch === '[') {
+      inArray = true;
+      arrayItems = [];
+      i += 1;
+      continue;
+    }
+    if (ch === ']') {
+      inArray = false;
+      operands.push({ type: 'arr', items: arrayItems });
+      arrayItems = [];
+      i += 1;
+      continue;
+    }
+    if (ch === '/') {
+      let j = i + 1;
+      while (j < len && !/[\s()<>\[\]{}%/]/.test(streamStr[j])) j += 1;
+      pushToken({ type: 'name', value: streamStr.slice(i + 1, j) });
+      i = j;
+      continue;
+    }
+    if ((ch >= '0' && ch <= '9') || ch === '-' || ch === '+' || ch === '.') {
+      let j = i + 1;
+      while (j < len && /[0-9.]/.test(streamStr[j])) j += 1;
+      const numVal = parseFloat(streamStr.slice(i, j));
+      pushToken({ type: 'num', value: Number.isFinite(numVal) ? numVal : 0 });
+      i = j;
+      continue;
+    }
+    if (/[A-Za-z*'"]/.test(ch)) {
+      let j = i + 1;
+      while (j < len && /[A-Za-z0-9*'"]/.test(streamStr[j])) j += 1;
+      const op = streamStr.slice(i, j);
+      i = j;
+      if (op === 'BT') {
+        inText = true;
+        operands.length = 0;
+      } else if (op === 'ET') {
+        inText = false;
+        ensureGap('\n');
+        operands.length = 0;
+      } else if (op === 'Tj' || op === "'" || op === '"') {
+        if (op === "'" || op === '"') ensureGap('\n');
+        const tok = operands[operands.length - 1];
+        const decoded = decodeTok(tok);
+        if (decoded) {
+          out += decoded;
+          hadTextOps = true;
+        }
+        operands.length = 0;
+      } else if (op === 'TJ') {
+        const tok = operands[operands.length - 1];
+        if (tok && tok.type === 'arr') {
+          for (const item of tok.items) {
+            if (item.type === 'num' && item.value <= -120) {
+              ensureGap(' ');
+            } else if (item.type === 'str' || item.type === 'hex') {
+              const decoded = decodeTok(item);
+              if (decoded) {
+                out += decoded;
+                hadTextOps = true;
+              }
+            }
+          }
+        }
+        operands.length = 0;
+      } else if (op === 'Td' || op === 'TD' || op === 'Tm' || op === 'T*') {
+        if (inText) ensureGap(' ');
+        operands.length = 0;
+      } else {
+        operands.length = 0;
+      }
+      continue;
+    }
+    i += 1;
+  }
+
+  return {
+    text: out.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(),
+    hadTextOps,
+  };
+}
+
+function isReadablePdfText(text) {
+  if (!text || text.length < 3) return false;
+  const alnum = (text.match(/[A-Za-z0-9]/g) || []).length;
+  if (alnum < 2) return false;
+  const printable = (text.match(/[\x20-\x7E\n\r\t\u00A0-\u024F]/g) || []).length;
+  return printable / text.length >= 0.72;
+}
+
+function extractPdfPageContentRefs(latin1Text) {
+  const pages = [];
+  const pageRegex = /\/Type\s*\/Page(?![A-Za-z])/g;
+  let m;
+  while ((m = pageRegex.exec(latin1Text)) !== null) {
+    const objStart = latin1Text.lastIndexOf('<<', m.index);
+    const objEnd = latin1Text.indexOf('endobj', m.index);
+    if (objStart === -1 || objEnd === -1 || objEnd - objStart > 4000) continue;
+    const body = latin1Text.slice(objStart, objEnd);
+    const arrMatch = body.match(/\/Contents\s*\[([\d\sR]+)\]/);
+    const singleMatch = body.match(/\/Contents\s+(\d+)\s+\d+\s+R/);
+    const refs = [];
+    if (arrMatch) {
+      for (const rm of arrMatch[1].matchAll(/(\d+)\s+\d+\s+R/g)) refs.push(rm[1]);
+    } else if (singleMatch) {
+      refs.push(singleMatch[1]);
+    }
+    if (refs.length > 0) pages.push(refs);
+  }
+  return pages;
+}
+
+async function extractPdfTextPages(uint8Array) {
+  const latin1 = bytesToLatin1(uint8Array);
+  if (/\/Encrypt(?:\s+\d+\s+\d+\s+R|\s*<<)/.test(latin1)) {
+    return {
+      error: 'Encrypted PDF cannot be parsed in-browser; upload an unencrypted .pdf, .txt, or .md file.',
+    };
+  }
+
+  const streamEntries = [];
+  let cursor = 0;
+  while (cursor < latin1.length) {
+    const pos = latin1.indexOf('stream', cursor);
+    if (pos === -1) break;
+    const prevCh = pos > 0 ? latin1[pos - 1] : '\n';
+    if (/[A-Za-z0-9\/_-]/.test(prevCh)) {
+      cursor = pos + 6;
+      continue;
+    }
+
+    let dataStart = -1;
+    if (latin1[pos + 6] === '\r' && latin1[pos + 7] === '\n') dataStart = pos + 8;
+    else if (latin1[pos + 6] === '\n' || latin1[pos + 6] === '\r') dataStart = pos + 7;
+    else {
+      cursor = pos + 6;
+      continue;
+    }
+
+    let dictEnd = pos - 1;
+    while (dictEnd >= 0 && /\s/.test(latin1[dictEnd])) dictEnd -= 1;
+    let dictStr = '';
+    let dictStart = dictEnd;
+    if (dictEnd >= 1 && latin1[dictEnd] === '>' && latin1[dictEnd - 1] === '>') {
+      let depth = 1;
+      let scan = dictEnd - 2;
+      const minScan = Math.max(0, dictEnd - 2500);
+      while (scan >= minScan && depth > 0) {
+        if (latin1[scan] === '>' && latin1[scan - 1] === '>') { depth += 1; scan -= 2; continue; }
+        if (latin1[scan] === '<' && latin1[scan - 1] === '<') { depth -= 1; dictStart = scan - 1; scan -= 2; continue; }
+        scan -= 1;
+      }
+      dictStr = latin1.slice(dictStart, dictEnd + 1);
+    }
+
+    const headerPrefix = latin1.slice(Math.max(0, dictStart - 40), dictStart);
+    const objMatch = headerPrefix.match(/(\d+)\s+\d+\s+obj\s*$/);
+    const objId = objMatch ? objMatch[1] : null;
+
+    let dataEnd = -1;
+    const lenMatch = dictStr.match(/\/Length\s+(\d+)(?!\s+\d+\s+R)/);
+    if (lenMatch) {
+      const declaredLen = parseInt(lenMatch[1], 10);
+      if (declaredLen >= 0 && dataStart + declaredLen <= latin1.length) {
+        const after = latin1.slice(dataStart + declaredLen, dataStart + declaredLen + 20);
+        if (/^\s*endstream/.test(after)) dataEnd = dataStart + declaredLen;
+      }
+    }
+    if (dataEnd === -1) {
+      const endPos = latin1.indexOf('endstream', dataStart);
+      if (endPos === -1) break;
+      dataEnd = endPos;
+      if (dataEnd > dataStart && latin1[dataEnd - 1] === '\n') dataEnd -= 1;
+      if (dataEnd > dataStart && latin1[dataEnd - 1] === '\r') dataEnd -= 1;
+      cursor = endPos + 9;
+    } else {
+      cursor = dataEnd + 9;
+    }
+
+    const isBinaryAsset =
+      /\/Subtype\s*\/Image(?![A-Za-z])/.test(dictStr) ||
+      /\/(DCTDecode|JPXDecode|JBIG2Decode|CCITTFaxDecode)/.test(dictStr) ||
+      /\/Length1\b/.test(dictStr) ||
+      /\/Type\s*\/XRef(?![A-Za-z])/.test(dictStr) ||
+      /\/Subtype\s*\/(Type1C|CIDFontType0C|OpenType)/.test(dictStr);
+    if (isBinaryAsset) continue;
+
+    const rawBytes = uint8Array.subarray(dataStart, dataEnd);
+    const isFlate = /\/FlateDecode/.test(dictStr);
+    let streamText = '';
+    if (isFlate) {
+      const inflated = await inflatePdfBytes(rawBytes);
+      if (!inflated) continue;
+      streamText = bytesToLatin1(inflated);
+    } else {
+      streamText = bytesToLatin1(rawBytes);
+    }
+    streamEntries.push({ objId, text: streamText });
+  }
+
+  const cmap = new Map();
+  for (const entry of streamEntries) {
+    if (entry.text.includes('beginbfchar') || entry.text.includes('beginbfrange')) {
+      parseToUnicodeCmap(entry.text, cmap);
+    }
+  }
+
+  const textByObjId = new Map();
+  const sequentialTexts = [];
+  for (const entry of streamEntries) {
+    const { text, hadTextOps } = extractTextFromContentStream(entry.text, cmap);
+    if (hadTextOps && isReadablePdfText(text)) {
+      sequentialTexts.push(text);
+      if (entry.objId) {
+        const prev = textByObjId.get(entry.objId) || '';
+        textByObjId.set(entry.objId, prev ? `${prev}\n${text}` : text);
+      }
+    }
+  }
+
+  const pageRefs = extractPdfPageContentRefs(latin1);
+  let pages = [];
+  if (pageRefs.length > 0 && textByObjId.size > 0) {
+    pages = pageRefs
+      .map((refs) =>
+        refs
+          .map((rid) => textByObjId.get(rid) || '')
+          .filter(Boolean)
+          .join('\n')
+          .trim()
+      )
+      .filter(Boolean);
+  }
+  if (pages.length === 0) {
+    pages = sequentialTexts;
+  }
+
+  if (pages.length === 0) {
+    return {
+      error:
+        'No extractable text found (scanned or image-only PDF). Upload a text-based .pdf, .txt, or .md file, or run local backend with EasyOCR.',
+    };
+  }
+  return { pages };
+}
+
+function splitPlainTextToPages(text, pageCharLimit = 2200) {
+  const normalized = String(text || '').replace(/\r\n?/g, '\n').trim();
+  if (!normalized) return [];
+  if (normalized.length <= pageCharLimit) return [normalized];
+
+  const paragraphs = normalized.split(/\n{2,}/);
+  const pages = [];
+  let buf = '';
+  for (const para of paragraphs) {
+    const piece = para.trim();
+    if (!piece) continue;
+    if (buf && buf.length + piece.length + 2 > pageCharLimit) {
+      pages.push(buf);
+      buf = piece;
+    } else {
+      buf = buf ? `${buf}\n\n${piece}` : piece;
+    }
+  }
+  if (buf) pages.push(buf);
+  return pages.length > 0 ? pages : [normalized];
+}
+
+async function extractShowcaseFilePages(file, arrayBuffer) {
+  const kind = getSupportedShowcaseFileType(file);
+  if (!kind) {
+    return { error: 'Unsupported file type. Upload .pdf, .txt, or .md files.' };
+  }
+  if (arrayBuffer.byteLength === 0) {
+    return { error: 'File is empty (0 bytes).' };
+  }
+  if (kind === 'txt' || kind === 'md') {
+    const rawText = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(arrayBuffer));
+    const pages = splitPlainTextToPages(rawText);
+    if (pages.length === 0) {
+      return { error: 'Document contains no readable text.' };
+    }
+    return { pages };
+  }
+  return extractPdfTextPages(new Uint8Array(arrayBuffer));
+}
+
+function chunkShowcasePages(filename, pages, fileHash, orgId, visibility, allowedRolesStr) {
+  const allowedRoles = String(allowedRolesStr || 'ADMIN,MANAGER')
+    .split(',')
+    .map((r) => r.trim().toUpperCase())
+    .filter(Boolean);
+  const vis = (visibility || 'ORG').toUpperCase();
+  const chunks = [];
+  const childTarget = 420;
+
+  pages.forEach((pageText, pIdx) => {
+    const pageNum = pIdx + 1;
+    const header = `[Document: ${filename} | Page: ${pageNum}]`;
+    const parentId = `${fileHash.slice(0, 12)}_p${pageNum}`;
+    const cleanPage = String(pageText || '').trim();
+    if (!cleanPage) return;
+
+    const parentText = cleanPage.slice(0, 1400);
+    let cursor = 0;
+    let cIdx = 0;
+    while (cursor < cleanPage.length) {
+      let end = Math.min(cleanPage.length, cursor + childTarget);
+      if (end < cleanPage.length) {
+        const spacePos = cleanPage.lastIndexOf(' ', end);
+        if (spacePos > cursor + Math.floor(childTarget * 0.5)) end = spacePos;
+      }
+      const slice = cleanPage.slice(cursor, end).trim();
+      if (slice) {
+        chunks.push({
+          id: `${parentId}_c${cIdx}`,
+          pdf: filename,
+          file_hash: fileHash,
+          page: pageNum,
+          page_end: pageNum,
+          parent_id: parentId,
+          contextual_header: header,
+          text: slice,
+          parent_text: parentText,
+          org_id: orgId,
+          visibility: vis,
+          allowed_roles: allowedRoles,
+        });
+        cIdx += 1;
+      }
+      if (end >= cleanPage.length) break;
+      cursor = Math.max(end - 60, cursor + 1);
+    }
+  });
+
+  const doc = {
+    filename,
+    file_hash: fileHash,
+    total_pages: pages.length,
+    page_count: pages.length,
+    total_chunks: chunks.length,
+    chunk_count: chunks.length,
+    visibility: vis,
+    org_id: orgId,
+    allowed_roles: allowedRoles,
+    status: 'COMPLETED',
+    browser_uploaded: true,
+  };
+  return { doc, chunks };
+}
+
+async function handleStaticShowcaseFiles(fileList) {
+  const validFiles = fileList.filter((f) => Boolean(getSupportedShowcaseFileType(f)));
+  if (validFiles.length === 0) {
+    updateUploadProgressUI(0, 'Error: Only .pdf, .txt, or .md files are supported.', true, false);
+    return;
+  }
+
+  const visibilityEl = document.getElementById('doc-visibility');
+  const visibility = visibilityEl ? visibilityEl.value : 'ORG';
+  const allowedRoles = getSelectedAllowedRoles();
+  const orgId = (state.currentUser && state.currentUser.org_id) || 'default_org';
+
+  updateUploadProgressUI(10, `Processing ${validFiles.length} file(s) in-browser...`, false, false);
+
+  validFiles.forEach((file, idx) => {
+    const tempKey = `showcase_${Date.now()}_${idx}_${file.name}`;
+    file._tempQueueKey = tempKey;
+    state.uploadQueue[tempKey] = {
+      id: tempKey,
+      filename: file.name,
+      status: 'PENDING',
+      current_stage: 'QUEUED',
+      queue_position: idx + 1,
+      processed_pages: 0,
+      total_pages: 0,
+      chunks_created: 0,
+      pct: 10,
+    };
+  });
+  renderUploadQueueUI();
+
+  for (const file of validFiles) {
+    const tempKey = file._tempQueueKey;
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const fileHash = await computeSha256Hex(arrayBuffer);
+      const bundle = await getShowcaseBundle();
+      if (bundle.documents.some((d) => d.file_hash === fileHash)) {
+        delete state.uploadQueue[tempKey];
+        state.uploadQueue[`dedup_${file.name}`] = {
+          id: `dedup_${file.name}`,
+          filename: file.name,
+          status: 'COMPLETED',
+          current_stage: 'DEDUPLICATED',
+          queue_position: null,
+          processed_pages: 0,
+          total_pages: 0,
+          chunks_created: 0,
+          pct: 100,
+          isDeduplicated: true,
+        };
+        updateUploadProgressUI(100, `Deduplicated ${file.name} (already indexed).`, false, true);
+        renderUploadQueueUI();
+        await loadDocumentCatalog();
+        continue;
+      }
+
+      if (state.uploadQueue[tempKey]) {
+        state.uploadQueue[tempKey].status = 'PROCESSING';
+        state.uploadQueue[tempKey].current_stage = 'EXTRACTING_TEXT';
+        state.uploadQueue[tempKey].pct = 40;
+      }
+      renderUploadQueueUI();
+      updateUploadProgressUI(40, `Extracting text from ${file.name}...`, false, false);
+
+      const extracted = await extractShowcaseFilePages(file, arrayBuffer);
+      if (extracted.error || !extracted.pages || extracted.pages.length === 0) {
+        const msg = extracted.error || 'Unable to extract readable text from file.';
+        if (state.uploadQueue[tempKey]) {
+          state.uploadQueue[tempKey].status = 'FAILED';
+          state.uploadQueue[tempKey].error_message = msg;
+        }
+        renderUploadQueueUI();
+        updateUploadProgressUI(0, msg, true, false);
+        continue;
+      }
+
+      const { doc, chunks } = chunkShowcasePages(
+        file.name,
+        extracted.pages,
+        fileHash,
+        orgId,
+        visibility,
+        allowedRoles
+      );
+      if (!state.showcaseUploads) {
+        state.showcaseUploads = { documents: [], chunks: [] };
+      }
+      state.showcaseUploads.documents.push(doc);
+      state.showcaseUploads.chunks.push(...chunks);
+
+      if (state.uploadQueue[tempKey]) {
+        state.uploadQueue[tempKey].status = 'COMPLETED';
+        state.uploadQueue[tempKey].current_stage = 'COMPLETED';
+        state.uploadQueue[tempKey].processed_pages = doc.total_pages;
+        state.uploadQueue[tempKey].total_pages = doc.total_pages;
+        state.uploadQueue[tempKey].chunks_created = doc.total_chunks;
+        state.uploadQueue[tempKey].pct = 100;
+      }
+      renderUploadQueueUI();
+      updateUploadProgressUI(
+        100,
+        `Indexed ${file.name} (${doc.total_pages}p, ${doc.total_chunks} chunks) in-browser.`,
+        false,
+        true
+      );
+      await loadDocumentCatalog();
+    } catch (err) {
+      console.error('In-browser ingestion error for', file.name, err);
+      const errMsg = err && err.message ? err.message : 'Browser extraction failed.';
+      if (state.uploadQueue[tempKey]) {
+        state.uploadQueue[tempKey].status = 'FAILED';
+        state.uploadQueue[tempKey].error_message = errMsg;
+      }
+      renderUploadQueueUI();
+      updateUploadProgressUI(0, errMsg, true, false);
+    }
+  }
+}
+
 async function handleFiles(files) {
   if (!files || !files.length) return;
   if (state.capabilities && state.capabilities.upload_enabled === false) {
     updateUploadProgressUI(
       0,
-      'Static Showcase mode: PDF upload requires the local FastAPI backend.',
+      'Upload disabled in current mode.',
       true,
       false
     );
@@ -1032,7 +1745,13 @@ async function handleFiles(files) {
   }
   const fileList = Array.from(files);
 
-  if (!state.currentUser || !['ADMIN', 'MANAGER'].includes((state.currentUser.role || '').toUpperCase())) {
+  if (isCloudShowcase()) {
+    await handleStaticShowcaseFiles(fileList);
+    return;
+  }
+
+  const authEnforced = Boolean(state.capabilities && state.capabilities.auth_enabled === true);
+  if (authEnforced && (!state.currentUser || !['ADMIN', 'MANAGER'].includes((state.currentUser.role || '').toUpperCase()))) {
     updateUploadProgressUI(0, 'Forbidden: ADMIN or MANAGER role required to upload.', true, false);
     return;
   }
@@ -1160,6 +1879,19 @@ async function handleFiles(files) {
 
 async function deleteDocument(fileHash) {
   if (!fileHash) return;
+  if (isCloudShowcase()) {
+    if (state.showcaseUploads) {
+      state.showcaseUploads.documents = state.showcaseUploads.documents.filter(
+        (d) => d.file_hash !== fileHash
+      );
+      state.showcaseUploads.chunks = state.showcaseUploads.chunks.filter(
+        (c) => c.file_hash !== fileHash
+      );
+    }
+    updateUploadProgressUI(100, 'Removed browser-uploaded document from session.', false, true);
+    await loadDocumentCatalog();
+    return;
+  }
   try {
     const res = await fetch(`/api/documents/${encodeURIComponent(fileHash)}`, {
       method: 'DELETE',
@@ -1207,6 +1939,17 @@ async function loadStaticBenchmarkIndex() {
   return state.demoIndexPromise;
 }
 
+async function getShowcaseBundle() {
+  const base = await loadStaticBenchmarkIndex();
+  const uploadedDocs = (state.showcaseUploads && state.showcaseUploads.documents) || [];
+  const uploadedChunks = (state.showcaseUploads && state.showcaseUploads.chunks) || [];
+  return {
+    version: base.version || '3.1.1',
+    documents: [...base.documents, ...uploadedDocs],
+    chunks: [...base.chunks, ...uploadedChunks],
+  };
+}
+
 function isDocPermittedForUser(doc, user) {
   const activeUser = user || resolveDemoPersonaUser('admin_default');
   const orgId = activeUser.org_id || 'default_org';
@@ -1233,8 +1976,10 @@ function renderDocumentCards(docs, allowDelete = true) {
     return;
   }
 
-  const isAdmin =
-    allowDelete && state.currentUser && (state.currentUser.role || '').toUpperCase() === 'ADMIN';
+  const authEnforced = Boolean(state.capabilities && state.capabilities.auth_enabled === true);
+  const staticMode = isCloudShowcase();
+  const isAdminRole =
+    state.currentUser && (state.currentUser.role || '').toUpperCase() === 'ADMIN';
 
   docList.innerHTML = '';
   docs.forEach((doc) => {
@@ -1283,7 +2028,11 @@ function renderDocumentCards(docs, allowDelete = true) {
     `;
     card.appendChild(infoDiv);
 
-    if (isAdmin && doc.file_hash) {
+    const canDeleteCard =
+      allowDelete &&
+      doc.file_hash &&
+      (staticMode ? doc.browser_uploaded === true : !authEnforced || isAdminRole);
+    if (canDeleteCard) {
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'doc-delete-btn';
@@ -1304,9 +2053,9 @@ async function loadDocumentCatalog() {
   if (!docList) return;
 
   if (state.capabilities && state.capabilities.mode === 'static_showcase') {
-    const bundle = await loadStaticBenchmarkIndex();
+    const bundle = await getShowcaseBundle();
     const permittedDocs = bundle.documents.filter((d) => isDocPermittedForUser(d, state.currentUser));
-    renderDocumentCards(permittedDocs, false);
+    renderDocumentCards(permittedDocs, true);
     return;
   }
 
@@ -1316,10 +2065,10 @@ async function loadDocumentCatalog() {
     });
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
     if (res.status === 404 || (!res.ok && !contentType.includes('application/json'))) {
-      const bundle = await loadStaticBenchmarkIndex();
+      const bundle = await getShowcaseBundle();
       if (bundle.documents.length > 0) {
         const permittedDocs = bundle.documents.filter((d) => isDocPermittedForUser(d, state.currentUser));
-        renderDocumentCards(permittedDocs, false);
+        renderDocumentCards(permittedDocs, true);
         return;
       }
     }
@@ -1334,10 +2083,10 @@ async function loadDocumentCatalog() {
     renderDocumentCards(docs, Boolean(!state.capabilities || state.capabilities.upload_enabled !== false));
   } catch (err) {
     console.error('Document catalog load error:', err);
-    const bundle = await loadStaticBenchmarkIndex();
+    const bundle = await getShowcaseBundle();
     if (bundle.documents.length > 0) {
       const permittedDocs = bundle.documents.filter((d) => isDocPermittedForUser(d, state.currentUser));
-      renderDocumentCards(permittedDocs, false);
+      renderDocumentCards(permittedDocs, true);
       return;
     }
     docList.innerHTML = '<p class="text-dim text-sm">Catalog connection error.</p>';
@@ -1760,7 +2509,7 @@ function tokenizeShowcaseText(raw) {
 
 async function runStaticShowcaseQuery(queryBody, signal) {
   const t0 = performance.now();
-  const bundle = await loadStaticBenchmarkIndex();
+  const bundle = await getShowcaseBundle();
   const activeUser = state.currentUser || resolveDemoPersonaUser('admin_default');
   const accessibleDocs = bundle.documents.filter((d) => isDocPermittedForUser(d, activeUser));
 
@@ -1936,7 +2685,7 @@ async function runStaticShowcaseQuery(queryBody, signal) {
       estimated_cost_usd: 0,
     },
     reasoning_trace: [
-      { step: 'retrieval', title: 'Client-Side Showcase Index', detail: `Matched ${topHits.length} blocks across ${accessibleDocs.length} benchmark PDFs.` },
+      { step: 'retrieval', title: 'Client-Side Showcase Index', detail: `Matched ${topHits.length} blocks across ${accessibleDocs.length} indexed documents.` },
       { step: 'synthesis', title: 'Showcase Synthesis', detail: `Completed via ${providerStatus}.` },
     ],
   };
@@ -1964,7 +2713,7 @@ async function executeSyncQueryFallback(queryBody, signal) {
     // Edge proxy returned static 404 HTML/JSON for /api/query -> seamlessly serve static showcase index
     state.capabilities.mode = 'static_showcase';
     state.capabilities.stream_enabled = false;
-    state.capabilities.upload_enabled = false;
+    state.capabilities.upload_enabled = true;
     applyCapabilitiesUI();
     return runStaticShowcaseQuery(queryBody, signal);
   }
@@ -2651,7 +3400,7 @@ async function probeBackendCapabilities() {
   state.capabilities = {
     mode: 'static_showcase',
     auth_enabled: false,
-    upload_enabled: false,
+    upload_enabled: true,
     stream_enabled: false,
     sessions_enabled: false,
     metrics_enabled: false,
@@ -3165,11 +3914,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     },
 
     async checkStoredSession() {
-      if (isCloudShowcase()) {
+      const authEnforced = Boolean(state.capabilities && state.capabilities.auth_enabled === true);
+      if (isCloudShowcase() || !authEnforced) {
         safeStorageRemove('rag_access_token');
         state.token = null;
-        activateOpenSession(resolveDemoPersonaUser('admin_default'), 'admin_default', 'Cloud Showcase');
+        const label = isCloudShowcase() ? 'Cloud Showcase' : 'Open Access';
+        activateOpenSession(resolveDemoPersonaUser('admin_default'), 'admin_default', label);
         await loadDocumentCatalog();
+        if (!isCloudShowcase()) {
+          await ChatSessionController.syncSession();
+          await checkLlmStatus();
+        }
         return;
       }
 
@@ -3257,6 +4012,47 @@ document.addEventListener('DOMContentLoaded', async () => {
           const submitBtn = document.getElementById('login-submit-btn');
 
           if (!email || !password) return;
+
+          const authEnforced = Boolean(state.capabilities && state.capabilities.auth_enabled === true);
+          if (isCloudShowcase() || !authEnforced) {
+            safeStorageRemove('rag_access_token');
+            state.token = null;
+            const matchedKey =
+              Object.keys(DEMO_PERSONAS).find((k) => DEMO_PERSONAS[k].email === email) || null;
+            const roleGuess = email.startsWith('manager')
+              ? 'MANAGER'
+              : email.startsWith('analyst')
+                ? 'ANALYST'
+                : email.startsWith('viewer')
+                  ? 'VIEWER'
+                  : 'ADMIN';
+            const orgGuess = email.includes('tenant_b') ? 'tenant_b' : 'default_org';
+            const visualUser = matchedKey
+              ? resolveDemoPersonaUser(matchedKey)
+              : {
+                  id: `visual-${roleGuess.toLowerCase()}-${orgGuess}`,
+                  email,
+                  org_id: orgGuess,
+                  role: roleGuess,
+                  clearances:
+                    roleGuess === 'ADMIN' || roleGuess === 'MANAGER'
+                      ? ['PUBLIC', 'ORG', 'RESTRICTED']
+                      : roleGuess === 'ANALYST'
+                        ? ['PUBLIC', 'ORG']
+                        : ['PUBLIC'],
+                };
+            activateOpenSession(
+              visualUser,
+              matchedKey,
+              isCloudShowcase() ? 'Cloud Showcase' : 'Open Access'
+            );
+            await loadDocumentCatalog();
+            if (!isCloudShowcase() && ChatSessionController.canUseSessions && ChatSessionController.canUseSessions()) {
+              await ChatSessionController.syncSession();
+            }
+            this.hide();
+            return;
+          }
 
           if (this.errorMsg) {
             this.errorMsg.classList.add('hidden');

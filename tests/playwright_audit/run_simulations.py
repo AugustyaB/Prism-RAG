@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
+import fitz
 from playwright.sync_api import Page, sync_playwright
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -310,19 +311,91 @@ def run_mode_a_vercel_mirror(playwright: Any) -> dict[str, Any]:
             f"Schema drift detected in doc cards: {docs_text}"
         )
 
-        # Verify clean locked upload guidance (aria-disabled & pointer-events: none)
+        # Verify upload dropzone is ENABLED for in-browser PDF, TXT, and MD ingestion
         upload_hint = page.locator("#drop-zone").first.inner_text()
         assert len(upload_hint.strip()) > 0, "Upload guidance missing"
-        assert page.locator("#drop-zone").get_attribute("aria-disabled") == "true"
+        assert page.locator("#drop-zone").get_attribute("aria-disabled") == "false"
         assert page.locator("#drop-zone").evaluate(
-            "el => el.classList.contains('disabled') && getComputedStyle(el).pointerEvents === 'none'"
-        ), "Upload dropzone should be visually and interactively locked in showcase mode"
+            "el => !el.classList.contains('disabled') && getComputedStyle(el).pointerEvents !== 'none'"
+        ), "Upload dropzone should be interactive in showcase mode"
+        assert page.locator("#file-input").get_attribute("accept") == ".pdf,.txt,.md"
 
-        # Verify grounded showcase query works and produces citations + extractive badge
+        # Verify visual persona switching never disables upload or triggers auth gating
+        page.locator('.persona-btn[data-persona="viewer_default"]').click()
+        page.wait_for_timeout(200)
+        assert page.locator("#drop-zone").get_attribute("aria-disabled") == "false"
+        assert page.locator("#login-gate-overlay").evaluate(
+            "el => el.classList.contains('hidden')"
+        ), "Visual persona preview must not show blocking login gate"
+        page.locator('.persona-btn[data-persona="admin_default"]').click()
+        page.wait_for_timeout(200)
+
+        # Verify in-browser .md, .txt, and FlateDecode-compressed .pdf ingestion + dedup + query + delete
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as up_tmp:
+            up_dir = Path(up_tmp)
+            md_path = up_dir / "showcase_notes.md"
+            md_path.write_text(
+                "# NebulaSync Protocol\n\nNebulaSync-7721 uses an atomic ring buffer for zero-copy cache warmups.",
+                encoding="utf-8",
+            )
+            txt_path = up_dir / "showcase_runbook.txt"
+            txt_path.write_text(
+                "OrionRelay-8803 automatic failover switches standby replicas within 45ms.",
+                encoding="utf-8",
+            )
+            pdf_path = up_dir / "showcase_compressed.pdf"
+            pdf_doc = fitz.open()
+            pdf_page = pdf_doc.new_page()
+            pdf_page.insert_text(
+                (50, 72),
+                "Hyperion-4410 turbine core operates safely up to 925 Kelvin thermal limit.",
+                fontsize=11,
+            )
+            pdf_doc.save(pdf_path, deflate=True)
+            pdf_doc.close()
+
+            page.locator("#file-input").set_input_files([str(md_path), str(txt_path), str(pdf_path)])
+            page.wait_for_function(
+                "document.querySelectorAll('#doc-list .doc-card').length === 6",
+                timeout=8000,
+            )
+
+            # Verify duplicate upload triggers deduplication without inflating doc count
+            page.locator("#file-input").set_input_files([str(md_path)])
+            page.wait_for_timeout(300)
+            assert page.locator("#doc-list .doc-card").count() == 6, "Duplicate upload should deduplicate cleanly"
+
+            # Delete one browser-uploaded doc via card delete button
+            page.locator('button[aria-label="Delete showcase_runbook.txt"]').click()
+            page.wait_for_function(
+                "document.querySelectorAll('#doc-list .doc-card').length === 5",
+                timeout=5000,
+            )
+
+        # Verify grounded showcase queries against uploaded compressed PDF, MD, and baseline index
         chat_input = page.locator("#query-input")
-        chat_input.fill("What is the quorum formula in AetherDB?")
+        chat_input.fill("What is the Hyperion-4410 thermal limit?")
         page.locator("#send-btn").click()
         page.wait_for_selector(".msg.msg-ai", timeout=8000)
+        assert "925" in page.locator(".msg.msg-ai").last.inner_text(), "Compressed browser PDF query missed context"
+        assert "showcase_compressed.pdf" in page.locator(".msg.msg-ai").last.inner_text()
+
+        prev_ai_count = page.locator(".msg.msg-ai").count()
+        chat_input.fill("Explain NebulaSync-7721 ring buffer")
+        page.locator("#send-btn").click()
+        page.wait_for_function(
+            f"document.querySelectorAll('.msg.msg-ai').length > {prev_ai_count}",
+            timeout=8000,
+        )
+        assert "showcase_notes.md" in page.locator(".msg.msg-ai").last.inner_text()
+
+        prev_ai_count = page.locator(".msg.msg-ai").count()
+        chat_input.fill("What is the quorum formula in AetherDB?")
+        page.locator("#send-btn").click()
+        page.wait_for_function(
+            f"document.querySelectorAll('.msg.msg-ai').length > {prev_ai_count}",
+            timeout=8000,
+        )
         assistant_msg = page.locator(".msg.msg-ai").last
         assert "quorum" in assistant_msg.inner_text().lower(), "Grounded showcase query missed quorum context"
         assert page.locator(".msg.msg-ai .citation-chip, .msg.msg-ai .citations").count() >= 1, (
@@ -358,7 +431,7 @@ def run_mode_a_vercel_mirror(playwright: Any) -> dict[str, Any]:
 
         assert not console_errors, f"Mode A console errors: {console_errors}"
         assert not page_errors, f"Mode A page errors: {page_errors}"
-        return {"mode": "A_vercel_mirror", "status": "PASSED", "docs_loaded": 3}
+        return {"mode": "A_vercel_mirror", "status": "PASSED", "docs_loaded": 5}
     finally:
         context.close()
         browser.close()
