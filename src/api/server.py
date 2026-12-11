@@ -40,6 +40,7 @@ from src.database.semantic_cache import get_semantic_cache, normalize_scope_key
 from src.database.vector_store import VectorStore, build_document_scope_filter
 from src.embeddings.embedder import LocalEmbedder
 from src.generation.generator import (
+    GeminiProviderError,
     get_generator,
     is_provider_error_text,
     stream_extractive_answer,
@@ -895,6 +896,8 @@ def _execute_query_sync(
                 if is_provider_error_text(fb_ans):
                     raise RuntimeError(fb_ans)
                 return fb_ans, fb_pt, fb_ct, "gemini", "live", True
+            except GeminiProviderError:
+                raise
             except Exception as fallback_exc:
                 logger.error("Gemini automatic fallback failed: {}", fallback_exc)
 
@@ -924,6 +927,8 @@ def _execute_query_sync(
                 raw_res = generator.generate_with_telemetry(req.query, synthesis_context)
                 if isinstance(raw_res, tuple) and len(raw_res) == 3 and isinstance(raw_res[0], str):
                     gen_result = raw_res
+            except GeminiProviderError:
+                raise
             except Exception:
                 gen_result = None
 
@@ -943,6 +948,8 @@ def _execute_query_sync(
                 provider_status,
                 provider_fallback,
             ) = _fallback_generation(answer, prompt_tokens)
+    except GeminiProviderError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except (ConnectionError, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
         (
             answer,
@@ -1368,6 +1375,10 @@ async def query_pipeline_stream(
                 status_val = getattr(active_generator, "last_stream_status", None)
                 provider_status = status_val if isinstance(status_val, str) else "degraded_extractive"
                 provider_fallback = True
+        except GeminiProviderError as g_err:
+            logger.error("Gemini API error during stream: {}", g_err)
+            yield f"data: {json.dumps({'error': str(g_err), 'done': True})}\n\n"
+            return
         except Exception as stream_err:
             has_gemini_key = bool(effective_api_key or settings.gemini_api_key)
             gemini_recovered = False
@@ -1391,6 +1402,10 @@ async def query_pipeline_stream(
                         provider_status = "live"
                         provider_fallback = True
                         gemini_recovered = True
+                except GeminiProviderError as fb_g_err:
+                    logger.error("Gemini API error during failover stream: {}", fb_g_err)
+                    yield f"data: {json.dumps({'error': str(fb_g_err), 'done': True})}\n\n"
+                    return
                 except Exception as fallback_exc:
                     logger.error("Gemini streaming failover failed: {}", fallback_exc)
 

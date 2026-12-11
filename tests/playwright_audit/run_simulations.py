@@ -116,6 +116,7 @@ def _start_ephemeral_fastapi(tmp_dir: Path) -> tuple[Any, int, Any]:
         "pdf_upload_dir": settings.pdf_upload_dir,
         "vector_db_dir": settings.vector_db_dir,
         "auto_ingest_dir": settings.auto_ingest_dir,
+        "gemini_api_key": settings.gemini_api_key,
         "engine": rel.engine,
         "session": rel.SessionLocal,
         "singletons": (
@@ -139,6 +140,7 @@ def _start_ephemeral_fastapi(tmp_dir: Path) -> tuple[Any, int, Any]:
     settings.pdf_upload_dir = tmp_dir / "uploads"
     settings.vector_db_dir = tmp_dir / "vectordb"
     settings.auto_ingest_dir = tmp_dir / "auto_ingest"
+    settings.gemini_api_key = None
 
     test_engine = create_engine(db_url, connect_args={"check_same_thread": False})
     Base.metadata.create_all(bind=test_engine)
@@ -236,6 +238,7 @@ def _start_ephemeral_fastapi(tmp_dir: Path) -> tuple[Any, int, Any]:
         settings.pdf_upload_dir = orig_state["pdf_upload_dir"]
         settings.vector_db_dir = orig_state["vector_db_dir"]
         settings.auto_ingest_dir = orig_state["auto_ingest_dir"]
+        settings.gemini_api_key = orig_state["gemini_api_key"]
         rel.engine = orig_state["engine"]
         orig_sess = orig_state["session"]
         rel.SessionLocal = orig_sess

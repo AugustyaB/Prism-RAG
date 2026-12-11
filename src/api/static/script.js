@@ -2418,7 +2418,7 @@ function getStepIconSvg(stepType) {
   return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>';
 }
 
-function buildReasoningTraceAccordion(reasoningTrace, toolCalls) {
+function buildReasoningTraceAccordion(reasoningTrace, toolCalls, statusLabel = 'CRAG Grounded') {
   const steps = Array.isArray(reasoningTrace) ? reasoningTrace : [];
   const tools = Array.isArray(toolCalls) ? toolCalls : [];
   if (steps.length === 0 && tools.length === 0) return null;
@@ -2441,7 +2441,7 @@ function buildReasoningTraceAccordion(reasoningTrace, toolCalls) {
       <span class="reasoning-count-badge">${totalSteps} step${totalSteps === 1 ? '' : 's'}</span>
     </div>
     <div class="reasoning-toggle-right">
-      <span class="reasoning-status-pill">CRAG Grounded</span>
+      <span class="reasoning-status-pill">${escapeHtml(statusLabel)}</span>
       <svg class="reasoning-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="6 9 12 15 18 9"></polyline>
       </svg>
@@ -2504,12 +2504,22 @@ function buildReasoningTraceAccordion(reasoningTrace, toolCalls) {
   return container;
 }
 
+function getReasoningStatusLabel(data) {
+  if (!data) return 'CRAG Grounded';
+  if (data.mode === 'bm25_showcase') {
+    if (data.abstained) return 'Showcase Gate';
+    return data.provider_status === 'live' ? 'Gemini 2.5 Reasoned' : 'Showcase Extractive';
+  }
+  return 'CRAG Grounded';
+}
+
 function createProviderFallbackBadge(data) {
   const isExtractive = data.provider_status === 'degraded_extractive';
   const badge = document.createElement('div');
   badge.className = 'provider-notice-badge';
+  const suffix = data.fallback_reason ? ` · ${data.fallback_reason}` : '';
   const label = isExtractive
-    ? 'Extractive Grounded Synthesis (Primary LLM Unavailable)'
+    ? `Extractive Grounded Synthesis (Primary LLM Unavailable${suffix})`
     : 'Automatic Failover Active (Cloud Gemini Backup)';
   badge.innerHTML = `
     ${SVG_ICONS.alert}
@@ -2551,7 +2561,7 @@ function renderQueryResponse(data) {
     `;
     const contentBox = banner.querySelector('.abstention-content');
     if (contentBox) {
-      const reasoningAccordion = buildReasoningTraceAccordion(data.reasoning_trace, data.tool_calls);
+      const reasoningAccordion = buildReasoningTraceAccordion(data.reasoning_trace, data.tool_calls, getReasoningStatusLabel(data));
       if (reasoningAccordion) {
         contentBox.appendChild(reasoningAccordion);
       }
@@ -2575,7 +2585,7 @@ function renderQueryResponse(data) {
       msgDiv.appendChild(citationsEl);
     }
 
-    const reasoningAccordion = buildReasoningTraceAccordion(data.reasoning_trace, data.tool_calls);
+    const reasoningAccordion = buildReasoningTraceAccordion(data.reasoning_trace, data.tool_calls, getReasoningStatusLabel(data));
     if (reasoningAccordion) {
       msgDiv.appendChild(reasoningAccordion);
     }
@@ -2614,19 +2624,73 @@ function createQueryErrorCard(message, queryBody) {
 
 const SHOWCASE_STOPWORDS = new Set([
   'the', 'and', 'for', 'are', 'was', 'were', 'with', 'that', 'this', 'from',
-  'what', 'when', 'where', 'which', 'who', 'how', 'does', 'did', 'can', 'could',
-  'would', 'should', 'about', 'into', 'your', 'has', 'have', 'had', 'not',
-  'is', 'of', 'in', 'to', 'on', 'at', 'by', 'as', 'it', 'or', 'an', 'be',
-  'do', 'if', 'so', 'no', 'my', 'we', 'he', 'she', 'they', 'its',
+  'what', 'when', 'where', 'which', 'who', 'how', 'why', 'does', 'did', 'can',
+  'could', 'would', 'should', 'about', 'into', 'onto', 'upon', 'your', 'has',
+  'have', 'had', 'not', 'is', 'of', 'in', 'to', 'on', 'at', 'by', 'as', 'it',
+  'or', 'an', 'be', 'do', 'if', 'so', 'no', 'my', 'we', 'he', 'she', 'they',
+  'its', 'their', 'there', 'these', 'those', 'them', 'been', 'being', 'more',
+  'most', 'some', 'such', 'also', 'only', 'than', 'then', 'very', 'well',
+  'will', 'just', 'like', 'help', 'prevent', 'explain', 'summarize', 'summary',
+  'overview', 'describe', 'tell', 'give', 'list', 'compare', 'difference',
+  'between', 'main', 'key', 'please', 'show', 'find', 'using', 'used',
+  'make', 'makes', 'across', 'within', 'through',
 ]);
 
 function tokenizeShowcaseText(raw) {
-  return String(raw || '')
+  const baseTokens = String(raw || '')
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/g, ' ')
     .trim()
     .split(/\s+/)
     .filter(Boolean);
+  const expanded = [];
+  for (const tok of baseTokens) {
+    expanded.push(tok);
+    if (tok.includes('-')) {
+      for (const part of tok.split('-')) {
+        if (part && part.length >= 3) expanded.push(part);
+      }
+    }
+  }
+  return expanded;
+}
+
+function collectShowcaseConversationHistory(maxTurns = 3) {
+  const chatHistory = document.getElementById('chat-history');
+  if (!chatHistory) return '';
+  const items = Array.from(chatHistory.querySelectorAll('.msg-user, .msg-ai'));
+  const lines = [];
+  for (const el of items.slice(-maxTurns * 2)) {
+    if (el.querySelector('.query-error-card')) continue;
+    if (el.classList.contains('msg-user')) {
+      const txt = (el.textContent || '').trim();
+      if (txt) lines.push(`User: ${txt.slice(0, 300)}`);
+    } else if (el.classList.contains('msg-ai')) {
+      const clone = el.cloneNode(true);
+      clone
+        .querySelectorAll('.citations, .reasoning-accordion, .telemetry-ribbon, .provider-notice-badge')
+        .forEach((n) => n.remove());
+      const txt = (clone.textContent || '').trim();
+      if (txt) lines.push(`Assistant: ${txt.slice(0, 500)}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+function collectBroadShowcaseParents(candidateChunks, maxBlocks = 8) {
+  const byParent = new Map();
+  for (const c of candidateChunks) {
+    const pid = c.parent_id || `${c.pdf}::${c.page}`;
+    if (!byParent.has(pid)) byParent.set(pid, c);
+  }
+  const unique = Array.from(byParent.values());
+  if (unique.length <= maxBlocks) return unique;
+  const picked = [];
+  const step = unique.length / maxBlocks;
+  for (let i = 0; i < maxBlocks; i += 1) {
+    picked.push(unique[Math.floor(i * step)]);
+  }
+  return picked;
 }
 
 async function runStaticShowcaseQuery(queryBody, signal) {
@@ -2677,46 +2741,114 @@ async function runStaticShowcaseQuery(queryBody, signal) {
     return out;
   }
 
+  const geminiKey = (
+    queryBody.api_key ||
+    state.geminiApiKey ||
+    (document.getElementById('gemini-api-key') && document.getElementById('gemini-api-key').value) ||
+    ''
+  ).trim();
+  const hasGeminiKey = Boolean(geminiKey && state.provider === 'gemini');
+
   const permittedFiles = new Set(scopedDocs.map((d) => d.filename));
+  const candidateChunks = bundle.chunks.filter((c) => {
+    if (requestedHashes && requestedHashes.size > 0) {
+      return c.file_hash ? requestedHashes.has(c.file_hash) : permittedFiles.has(c.pdf);
+    }
+    return permittedFiles.has(c.pdf);
+  });
+
   const rawTerms = tokenizeShowcaseText(queryBody.query).filter(
     (w) => !SHOWCASE_STOPWORDS.has(w) && (w.length >= 3 || /\d/.test(w))
   );
   const terms = Array.from(new Set(rawTerms));
 
+  const totalChunks = Math.max(candidateChunks.length, 1);
+  const termDf = {};
+  const chunkHayTokensList = candidateChunks.map((chunk) => {
+    const childHay = `${chunk.contextual_header || ''} ${chunk.text || ''}`.toLowerCase();
+    const parentHay = `${chunk.parent_text || ''}`.toLowerCase();
+    const combinedHay = `${childHay} ${parentHay}`;
+    const combinedSet = new Set(tokenizeShowcaseText(combinedHay));
+    for (const term of terms) {
+      if (combinedSet.has(term) || (term.length >= 5 && combinedHay.includes(term))) {
+        termDf[term] = (termDf[term] || 0) + 1;
+      }
+    }
+    return { chunk, childHay, parentHay, combinedSet, combinedHay };
+  });
+
+  const maxPossibleWeight = terms.reduce((acc, term) => {
+    const df = termDf[term] || 0;
+    const idf = Math.log((totalChunks + 1) / (df + 0.5)) + 0.5;
+    return acc + idf * (term.length >= 5 ? 1.25 : 1.0);
+  }, 0);
+
   const scored = [];
   if (terms.length > 0) {
-    const candidateChunks = bundle.chunks.filter((c) => {
-      if (requestedHashes && requestedHashes.size > 0) {
-        return c.file_hash ? requestedHashes.has(c.file_hash) : permittedFiles.has(c.pdf);
-      }
-      return permittedFiles.has(c.pdf);
-    });
-    for (const chunk of candidateChunks) {
-      const hay = `${chunk.contextual_header || ''} ${chunk.text || ''}`.toLowerCase();
-      const hayTokens = new Set(tokenizeShowcaseText(hay));
+    for (const item of chunkHayTokensList) {
       let matchedWeight = 0;
       let matchedCount = 0;
+      let childHits = 0;
       for (const term of terms) {
-        const isWholeMatch = hayTokens.has(term);
-        const isLongCompound = term.length >= 5 && hay.includes(term);
-        if (isWholeMatch || isLongCompound) {
+        const df = termDf[term] || 0;
+        const idf = Math.log((totalChunks + 1) / (df + 0.5)) + 0.5;
+        const termScale = idf * (term.length >= 5 ? 1.25 : 1.0);
+        const inChild = item.childHay.includes(term) && (item.combinedSet.has(term) || term.length >= 5);
+        const inParent = item.parentHay.includes(term) && (item.combinedSet.has(term) || term.length >= 5);
+        if (inChild || inParent) {
           matchedCount += 1;
-          matchedWeight += term.length >= 5 ? 1.35 : 1.0;
+          matchedWeight += inChild ? termScale : termScale * 0.7;
+          if (inChild) childHits += 1;
         }
       }
       if (matchedCount > 0) {
-        const normScore = Math.min(0.98, matchedWeight / Math.max(terms.length * 1.15, 1));
-        scored.push({ chunk, score: normScore, matchedCount });
+        const denom = Math.max(maxPossibleWeight * 0.85, 1);
+        const normScore = Math.min(0.98, (matchedWeight / denom) + (childHits > 0 ? 0.05 : 0));
+        scored.push({ chunk: item.chunk, score: normScore, matchedCount });
       }
     }
     scored.sort((a, b) => b.score - a.score);
   }
 
-  const searchMs = performance.now() - t0;
-  const topHits = scored.slice(0, 4);
-  const topScore = topHits.length > 0 ? topHits[0].score : 0.0;
+  const parentDedupHits = [];
+  const seenParents = new Set();
+  for (const item of scored) {
+    const pid = item.chunk.parent_id || `${item.chunk.pdf}::${item.chunk.page}`;
+    if (seenParents.has(pid)) continue;
+    seenParents.add(pid);
+    parentDedupHits.push(item);
+  }
 
-  if (topHits.length === 0 || topScore < 0.25) {
+  const maxHits = hasGeminiKey ? 8 : 4;
+  let topHits = parentDedupHits.slice(0, maxHits);
+  let topScore = topHits.length > 0 ? topHits[0].score : 0.0;
+  const searchMs = performance.now() - t0;
+
+  const isBroadSummaryIntent = /\b(summarize|summary|overview|key points|main points|highlights|compare|analyze|explain the document|all requirements)\b/i.test(
+    queryBody.query
+  );
+  const conversationHistory = hasGeminiKey ? collectShowcaseConversationHistory(3) : '';
+  const isFollowUpQuery = Boolean(hasGeminiKey && conversationHistory && terms.length <= 2);
+
+  if (hasGeminiKey && (isBroadSummaryIntent || isFollowUpQuery) && candidateChunks.length > 0) {
+    const broadChunks = collectBroadShowcaseParents(candidateChunks, maxHits);
+    for (const bc of broadChunks) {
+      const pid = bc.parent_id || `${bc.pdf}::${bc.page}`;
+      if (!seenParents.has(pid) && topHits.length < maxHits) {
+        seenParents.add(pid);
+        topHits.push({ chunk: bc, score: Math.max(topScore, 0.55), matchedCount: 1 });
+      }
+    }
+    if (topHits.length > 0 && topScore === 0.0) {
+      topScore = 0.55;
+    }
+  }
+
+  const shouldAbstain = hasGeminiKey
+    ? topHits.length === 0
+    : topHits.length === 0 || topScore < 0.25;
+
+  if (shouldAbstain) {
     const out = {
       answer: 'I cannot answer this based on the provided documents. No matching showcase excerpts met threshold.',
       citations: [],
@@ -2735,7 +2867,7 @@ async function runStaticShowcaseQuery(queryBody, signal) {
         estimated_cost_usd: 0,
       },
       reasoning_trace: [
-        { step: 'crag', title: 'Static Showcase Abstention Gate', detail: `Top score ${topScore.toFixed(3)} below threshold 0.250.` },
+        { step: 'crag', title: 'Showcase Retrieval Abstention Gate', detail: `Top score ${topScore.toFixed(3)} matched 0 domain blocks.` },
       ],
     };
     renderQueryResponse(out);
@@ -2761,50 +2893,118 @@ async function runStaticShowcaseQuery(queryBody, signal) {
   let answer = extractiveLines.join('\n\n');
   let providerStatus = 'live';
   let providerFallback = false;
+  let fallbackReason = '';
   let llmMs = 0;
 
-  const geminiKey = (queryBody.api_key || state.geminiApiKey || '').trim();
-  if (state.provider === 'gemini' && geminiKey) {
+  if (hasGeminiKey) {
     const tLlm = performance.now();
     try {
+      const historyBlock = conversationHistory
+        ? `\n\n--- Prior Conversation Turns ---\n${conversationHistory}`
+        : '';
       const prompt =
-        'You are a precise enterprise RAG assistant. Answer using ONLY these excerpts:\n\n' +
+        'You are Prism-RAG, an enterprise analytical AI assistant. ' +
+        'Reason step-by-step across ALL provided document excerpts to synthesize a clear, accurate, well-structured answer. ' +
+        'Connect related facts, rules, thresholds, formulas, and mechanisms directly from the context, and cite sources inline like [filename, p.X]. ' +
+        'Only if none of the provided excerpts contain facts relevant to the question, state cleanly: "I cannot answer this based on the provided documents."\n\n' +
+        `--- Retrieved Document Contexts (${topHits.length} parent blocks across ${scopedDocs.length} doc(s)) ---\n` +
         contextBlocks.join('\n\n') +
-        `\n\nQuestion: ${queryBody.query}\nAnswer concisely with inline document references.`;
+        historyBlock +
+        `\n\n--- Question ---\n${queryBody.query}\n\nGrounded Reasoned Answer:`;
+
       const gRes = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.2, maxOutputTokens: 4096 },
+          }),
           signal,
         }
       );
-      if (!gRes.ok) throw new Error(`Gemini HTTP ${gRes.status}`);
       const gJson = await safeParseJson(gRes);
-      const gemText =
-        gJson &&
-        gJson.candidates &&
-        gJson.candidates[0] &&
-        gJson.candidates[0].content &&
-        gJson.candidates[0].content.parts &&
-        gJson.candidates[0].content.parts[0] &&
-        gJson.candidates[0].content.parts[0].text;
-      if (gemText && gemText.trim()) {
-        answer = gemText.trim();
-        llmMs = performance.now() - tLlm;
-      } else {
-        throw new Error('Empty Gemini response payload');
+      if (!gRes.ok) {
+        const errMsg =
+          (gJson && gJson.error && gJson.error.message) || `Gemini HTTP ${gRes.status}`;
+        const errStatus = (gJson && gJson.error && gJson.error.status) || '';
+        const err = new Error(errMsg);
+        err.httpStatus = gRes.status;
+        err.apiStatus = errStatus;
+        throw err;
+      }
+
+      const candidate = gJson && Array.isArray(gJson.candidates) ? gJson.candidates[0] : null;
+      const parts = (candidate && candidate.content && candidate.content.parts) || [];
+      let gemText = parts
+        .filter((p) => p && typeof p.text === 'string' && !p.thought)
+        .map((p) => p.text)
+        .join('')
+        .trim();
+      if (!gemText) {
+        gemText = parts
+          .filter((p) => p && typeof p.text === 'string')
+          .map((p) => p.text)
+          .join('')
+          .trim();
+      }
+      if (!gemText) {
+        const reason = (candidate && candidate.finishReason) || 'EMPTY_RESPONSE';
+        const emptyErr = new Error(`Gemini returned an empty response (${reason}).`);
+        emptyErr.httpStatus = 502;
+        throw emptyErr;
+      }
+      answer = gemText;
+      llmMs = performance.now() - tLlm;
+
+      if (answer.toLowerCase().includes('cannot answer this based on the provided documents')) {
+        const abstOut = {
+          answer,
+          citations: [],
+          abstained: true,
+          abstention_reason: 'LLM_ABSTAIN',
+          top_score: Number(topScore.toFixed(3)),
+          mode: 'bm25_showcase',
+          provider_status: 'live',
+          provider_fallback: false,
+          telemetry: {
+            total_latency_ms: performance.now() - t0,
+            search_latency_ms: searchMs,
+            embed_latency_ms: 0,
+            rerank_latency_ms: 0,
+            llm_latency_ms: llmMs,
+            prompt_tokens: Math.ceil(prompt.length / 4),
+            completion_tokens: Math.ceil(answer.length / 4),
+            estimated_cost_usd: 0,
+          },
+          reasoning_trace: [
+            { step: 'retrieval', title: 'IDF & Parent-Context Retrieval', detail: `Inspected ${topHits.length} parent blocks across ${scopedDocs.length} doc(s).` },
+            { step: 'synthesis', title: 'Gemini 2.5 Abstention Check', detail: 'Verified insufficient evidence in retrieved blocks.' },
+          ],
+        };
+        renderQueryResponse(abstOut);
+        return abstOut;
       }
     } catch (gemErr) {
       if (gemErr && gemErr.name === 'AbortError') throw gemErr;
       llmMs = performance.now() - tLlm;
+      const msg = (gemErr && gemErr.message) || 'Unknown Gemini API error';
+      const isQuotaLimit =
+        gemErr &&
+        (gemErr.httpStatus === 429 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(msg));
+      if (!isQuotaLimit) {
+        const statusPrefix = gemErr && gemErr.httpStatus ? `HTTP ${gemErr.httpStatus}: ` : '';
+        throw new Error(`Gemini API request failed (${statusPrefix}${msg})`);
+      }
       providerStatus = 'degraded_extractive';
       providerFallback = true;
+      fallbackReason = 'API Quota Limit Reached (HTTP 429)';
     }
   } else {
     providerStatus = 'degraded_extractive';
     providerFallback = true;
+    fallbackReason = 'No Gemini Key Active';
   }
 
   const totalMs = performance.now() - t0;
@@ -2817,6 +3017,7 @@ async function runStaticShowcaseQuery(queryBody, signal) {
     top_score: Number(topScore.toFixed(3)),
     provider_status: providerStatus,
     provider_fallback: providerFallback,
+    fallback_reason: fallbackReason,
     telemetry: {
       total_latency_ms: totalMs,
       search_latency_ms: searchMs,
@@ -2830,10 +3031,20 @@ async function runStaticShowcaseQuery(queryBody, signal) {
     reasoning_trace: [
       {
         step: 'retrieval',
-        title: 'Client-Side Showcase Index',
-        detail: `Matched ${topHits.length} blocks across ${scopedDocs.length} ${requestedHashes && requestedHashes.size > 0 ? 'selected' : 'indexed'} document(s).`,
+        title: 'IDF & Parent-Context Retrieval',
+        detail: `Retrieved ${topHits.length} unique parent blocks across ${scopedDocs.length} ${requestedHashes && requestedHashes.size > 0 ? 'selected' : 'indexed'} document(s).`,
       },
-      { step: 'synthesis', title: 'Showcase Synthesis', detail: `Completed via ${providerStatus}.` },
+      ...(conversationHistory
+        ? [{ step: 'memory', title: 'Conversation Context Attached', detail: 'Included recent turns for multi-turn continuity.' }]
+        : []),
+      {
+        step: 'synthesis',
+        title: providerStatus === 'live' ? 'Gemini 2.5 Flash Reasoning & Synthesis' : 'Extractive Fallback Synthesis',
+        detail:
+          providerStatus === 'live'
+            ? `Synthesized grounded answer via Gemini 2.5 Flash in ${Math.round(llmMs)}ms.`
+            : `Fallback reason: ${fallbackReason || 'LLM unavailable'}.`,
+      },
     ],
   };
   renderQueryResponse(out);
@@ -2889,6 +3100,14 @@ async function streamQueryResponse(queryBody, options = {}) {
   if (state.capabilities && state.capabilities.mode === 'static_showcase') {
     try {
       return await runStaticShowcaseQuery(queryBody, controller.signal);
+    } catch (err) {
+      if (err && err.name === 'AbortError') return null;
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'msg msg-ai';
+      msgDiv.appendChild(createQueryErrorCard(err.message || 'Showcase query failed.', queryBody));
+      chatHistory.appendChild(msgDiv);
+      chatHistory.scrollTop = chatHistory.scrollHeight;
+      throw err;
     } finally {
       if (state.activeQueryAbortController === controller) {
         state.activeQueryAbortController = null;
@@ -3077,7 +3296,7 @@ async function streamQueryResponse(queryBody, options = {}) {
         if (citationsEl) msgDiv.appendChild(citationsEl);
       }
 
-      const reasoningAccordion = buildReasoningTraceAccordion(finalData.reasoning_trace, finalData.tool_calls);
+      const reasoningAccordion = buildReasoningTraceAccordion(finalData.reasoning_trace, finalData.tool_calls, getReasoningStatusLabel(finalData));
       if (reasoningAccordion) {
         msgDiv.appendChild(reasoningAccordion);
       }
@@ -3371,7 +3590,7 @@ const ChatSessionController = {
     if (data && Array.isArray(data.reasoning_trace)) {
       const reasoningChip = document.querySelector('#reasoning-trace .reasoning-chip-label');
       if (reasoningChip) {
-        reasoningChip.textContent = `${data.reasoning_trace.length} steps · CRAG Grounded`;
+        reasoningChip.textContent = `${data.reasoning_trace.length} steps · ${getReasoningStatusLabel(data)}`;
       }
     }
   },
@@ -3558,6 +3777,31 @@ async function probeBackendCapabilities() {
   return state.capabilities;
 }
 
+function selectProviderEngine(providerName) {
+  if (!providerName) return;
+  state.provider = providerName;
+  document.querySelectorAll('#provider-selector .toggle-btn[data-provider]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.provider === providerName);
+  });
+}
+
+function syncGeminiKeyFromInput(autoSelectGemini = true) {
+  const geminiInput = document.getElementById('gemini-api-key');
+  if (!geminiInput) return state.geminiApiKey;
+  const key = geminiInput.value.trim();
+  state.geminiApiKey = key;
+  if (key) {
+    safeStorageSet('rag_gemini_api_key', key);
+    if (autoSelectGemini && key.length >= 10) {
+      selectProviderEngine('gemini');
+    }
+  } else {
+    safeStorageRemove('rag_gemini_api_key');
+  }
+  updateGeminiKeyStatusUI();
+  return key;
+}
+
 async function submitGroundedQuery(rawText, options = {}) {
   const text = String(rawText || '').trim();
   const queryInput = document.getElementById('query-input');
@@ -3577,6 +3821,7 @@ async function submitGroundedQuery(rawText, options = {}) {
   }
 
   try {
+    syncGeminiKeyFromInput(false);
     const queryBody = {
       query: text,
       mode: state.mode,
@@ -3766,6 +4011,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   const saveGeminiKeyBtn = document.getElementById('save-gemini-key-btn');
   if (geminiInput) {
     geminiInput.value = state.geminiApiKey;
+    if (state.geminiApiKey && state.geminiApiKey.trim().length >= 10) {
+      selectProviderEngine('gemini');
+    }
+    geminiInput.addEventListener('input', () => {
+      syncGeminiKeyFromInput(true);
+    });
+    geminiInput.addEventListener('change', () => {
+      syncGeminiKeyFromInput(true);
+    });
     geminiInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -3776,14 +4030,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (saveGeminiKeyBtn && geminiInput) {
     saveGeminiKeyBtn.addEventListener('click', async () => {
-      const key = geminiInput.value.trim();
-      state.geminiApiKey = key;
-      if (key) {
-        safeStorageSet('rag_gemini_api_key', key);
-      } else {
-        safeStorageRemove('rag_gemini_api_key');
-      }
-      updateGeminiKeyStatusUI();
+      syncGeminiKeyFromInput(true);
       await checkLlmStatus();
     });
   }
