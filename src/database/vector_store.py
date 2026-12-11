@@ -67,6 +67,23 @@ def combine_filters(
     return models.Filter(must=[base_filter, rbac_filter])
 
 
+def build_document_scope_filter(file_hashes: list[str] | None) -> models.Filter | None:
+    """Construct pre-retrieval Qdrant filter restricting results to specific document SHA-256 hashes."""
+    if not file_hashes:
+        return None
+    clean_hashes = sorted({h.strip() for h in file_hashes if isinstance(h, str) and h.strip()})
+    if not clean_hashes:
+        return None
+    return models.Filter(
+        must=[
+            models.FieldCondition(
+                key="file_hash",
+                match=models.MatchAny(any=clean_hashes),
+            )
+        ]
+    )
+
+
 class VectorStore:
     """Manages persistent hybrid vector storage using Qdrant (`rag_documents_v2`).
 

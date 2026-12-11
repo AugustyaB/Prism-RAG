@@ -31,13 +31,13 @@ from src.agents.memory import ConversationMemoryManager
 from src.agents.state_machine import AgenticRAGPipeline
 from src.agents.tools import execute_tool
 from src.api.auth_routes import router as auth_router
-from src.auth.dependencies import build_qdrant_rbac_filter, get_current_user
+from src.auth.dependencies import get_current_user
 from src.auth.security import seed_demo_accounts
 from src.config import settings
 from src.database.models import QueryTelemetry, User
 from src.database.relational import SessionLocal, get_db, init_db
-from src.database.semantic_cache import get_semantic_cache
-from src.database.vector_store import VectorStore
+from src.database.semantic_cache import get_semantic_cache, normalize_scope_key
+from src.database.vector_store import VectorStore, build_document_scope_filter
 from src.embeddings.embedder import LocalEmbedder
 from src.generation.generator import (
     get_generator,
@@ -461,6 +461,17 @@ class QueryRequest(BaseModel):
     mode: str = "hybrid_rerank"
     api_key: str | None = None
     session_id: str | None = None
+    file_hashes: list[str] | None = None
+
+
+def _resolve_query_scope(req: QueryRequest) -> tuple[list[str], str, Any]:
+    """Normalize optional file_hashes into deduplicated hashes, cache scope key, and Qdrant filter."""
+    clean_hashes = sorted(
+        {h.strip() for h in (req.file_hashes or []) if isinstance(h, str) and h.strip()}
+    )
+    scope_key = normalize_scope_key(clean_hashes)
+    doc_filter = build_document_scope_filter(clean_hashes)
+    return clean_hashes, scope_key, doc_filter
 
 
 def _record_telemetry_collector(
@@ -632,7 +643,7 @@ def _execute_query_sync(
         ) from exc
 
     collector = TelemetryCollector(request_id=request_id)
-    rbac_filter = build_qdrant_rbac_filter(user) if user else None
+    selected_hashes, scope_key, doc_filter = _resolve_query_scope(req)
 
     # Conversational memory window and reasoning trace
     conv_context = ""
@@ -668,7 +679,13 @@ def _execute_query_sync(
         try:
             query_emb = active_embedder.embed_query(req.query)
             cached_result = cache.get(
-                req.query, query_emb, org_id=user_org_id, role=user_role, mode=req.mode, threshold=0.96
+                req.query,
+                query_emb,
+                org_id=user_org_id,
+                role=user_role,
+                mode=req.mode,
+                threshold=0.96,
+                scope_key=scope_key,
             )
             if cached_result:
                 cached_payload, sim_score = cached_result
@@ -733,7 +750,7 @@ def _execute_query_sync(
             initial_k=20,
             final_k=4,
             mode=req.mode,
-            query_filter=rbac_filter,
+            query_filter=doc_filter,
             user=user,
             collector=collector,
             enable_multi_query=(req.mode in ("multi_query", "hybrid_rerank") and len(req.query) > 25),
@@ -758,11 +775,16 @@ def _execute_query_sync(
         )
 
     top_score_str = f"{top_score:.3f}" if top_score is not None else "N/A"
+    scope_suffix = (
+        f" (scoped to {len(selected_hashes)} selected document(s))"
+        if selected_hashes
+        else ""
+    )
     reasoning_trace.append(
         {
             "step": "retrieval",
             "title": f"Retrieved {len(outcome.get('results', []))} Chunks (Score: {top_score_str})",
-            "detail": f"Retrieved using mode '{req.mode}'.",
+            "detail": f"Retrieved using mode '{req.mode}'{scope_suffix}.",
         }
     )
 
@@ -1082,6 +1104,7 @@ def _execute_query_sync(
                 role=user_role,
                 mode=req.mode,
                 associated_docs=cited_doc_ids,
+                scope_key=scope_key,
             )
         except Exception as exc:
             logger.warning("Failed to persist query to semantic cache: {}", exc)
@@ -1149,6 +1172,7 @@ async def query_pipeline_stream(
         user_org_id = current_user.org_id if current_user else "default_org"
         user_role = current_user.role if current_user else "VIEWER"
         cache = get_semantic_cache()
+        selected_hashes, scope_key, doc_filter = _resolve_query_scope(req)
 
         # Check Semantic Query Cache before retrieval
         query_emb = None
@@ -1157,7 +1181,13 @@ async def query_pipeline_stream(
             try:
                 query_emb = await run_in_threadpool(active_embedder.embed_query, req.query)
                 cached_hit = cache.get(
-                    req.query, query_emb, org_id=user_org_id, role=user_role, mode=req.mode, threshold=0.96
+                    req.query,
+                    query_emb,
+                    org_id=user_org_id,
+                    role=user_role,
+                    mode=req.mode,
+                    threshold=0.96,
+                    scope_key=scope_key,
                 )
                 if cached_hit:
                     cached_payload, sim_score = cached_hit
@@ -1181,7 +1211,6 @@ async def query_pipeline_stream(
 
         # Retrieval phase
         collector = TelemetryCollector(request_id=req_id)
-        rbac_filter = build_qdrant_rbac_filter(current_user) if current_user else None
 
         conv_context = ""
         reasoning_trace: list[dict[str, Any]] = []
@@ -1246,7 +1275,7 @@ async def query_pipeline_stream(
                 initial_k=20,
                 final_k=4,
                 mode=req.mode,
-                query_filter=rbac_filter,
+                query_filter=doc_filter,
                 user=current_user,
                 collector=collector,
                 enable_multi_query=(req.mode in ("multi_query", "hybrid_rerank") and len(req.query) > 25),
@@ -1255,6 +1284,15 @@ async def query_pipeline_stream(
         except ValueError as exc:
             yield f"data: {json.dumps({'error': str(exc), 'done': True})}\n\n"
             return
+
+        if selected_hashes:
+            reasoning_trace.append(
+                {
+                    "step": "retrieval",
+                    "title": f"Scoped to {len(selected_hashes)} Document(s)",
+                    "detail": f"Filtered vector/BM25 retrieval to {len(selected_hashes)} selected file(s).",
+                }
+            )
 
         top_score = outcome.get("top_score")
         collector.retrieved_count = len(outcome.get("results", []))
@@ -1465,6 +1503,7 @@ async def query_pipeline_stream(
                     role=user_role,
                     mode=req.mode,
                     associated_docs=cited_doc_ids,
+                    scope_key=scope_key,
                 )
             except Exception as exc:
                 logger.warning("Failed to persist streaming query to semantic cache: {}", exc)

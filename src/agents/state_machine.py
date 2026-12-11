@@ -11,7 +11,7 @@ from loguru import logger
 from src.agents.memory import ConversationMemoryManager
 from src.agents.tools import execute_tool
 from src.config import settings
-from src.database.vector_store import VectorStore
+from src.database.vector_store import VectorStore, build_document_scope_filter
 from src.generation.generator import (
     get_generator,
     is_provider_error_text,
@@ -31,6 +31,7 @@ class RAGState(TypedDict, total=False):
     mode: str
     provider: str | None
     api_key: str | None
+    file_hashes: list[str] | None
     conversation_context: str
     history_messages: list[dict[str, Any]]
     sub_queries: list[str]
@@ -76,6 +77,7 @@ class AgenticRAGPipeline:
         mode: str = "hybrid_rerank",
         provider: str | None = None,
         api_key: str | None = None,
+        file_hashes: list[str] | None = None,
     ) -> dict[str, Any]:
         """Execute the agentic state machine pipeline end-to-end."""
         t_start = time.perf_counter()
@@ -87,6 +89,7 @@ class AgenticRAGPipeline:
             "mode": mode,
             "provider": provider,
             "api_key": api_key,
+            "file_hashes": file_hashes,
             "conversation_context": "",
             "history_messages": [],
             "sub_queries": [],
@@ -149,10 +152,13 @@ class AgenticRAGPipeline:
         """Step 2: Execute Multi-Query Expansion, Hybrid Retrieval, and CRAG Self-Reflection."""
         query = state["query"]
         mode = state.get("mode", "hybrid_rerank")
+        selected_hashes = state.get("file_hashes") or []
+        doc_filter = build_document_scope_filter(selected_hashes)
 
         outcome = self.retriever.retrieve(
             query=query,
             mode=mode,
+            query_filter=doc_filter,
             user=user,
             enable_multi_query=True,
             enable_crag=True,
@@ -179,11 +185,16 @@ class AgenticRAGPipeline:
             )
 
         top_score_str = f"{state['top_score']:.3f}" if state["top_score"] is not None else "N/A"
+        scope_note = (
+            f" across {len(selected_hashes)} selected document(s)"
+            if selected_hashes
+            else " across knowledge base"
+        )
         state["reasoning_trace"].append(
             {
                 "step": "retrieval",
                 "title": f"Retrieved {len(state['retrieved_chunks'])} Chunks (Score: {top_score_str})",
-                "detail": f"Retrieved using mode '{mode}' across knowledge base.",
+                "detail": f"Retrieved using mode '{mode}'{scope_note}.",
             }
         )
 

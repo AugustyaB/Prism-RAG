@@ -49,9 +49,17 @@ def compute_cosine_similarity(v1: list[float] | Any, v2: list[float] | Any) -> f
         return float(dot / (norm_a * norm_b))
 
 
+def normalize_scope_key(file_hashes: list[str] | None) -> str:
+    """Normalize selected document hashes into a deterministic cache scope key."""
+    if not file_hashes:
+        return ""
+    clean = sorted({h.strip() for h in file_hashes if isinstance(h, str) and h.strip()})
+    return ",".join(clean)
+
+
 @dataclass
 class CacheEntry:
-    """A cached query-response item with tenant isolation and clearance metadata."""
+    """A cached query-response item with tenant isolation, scope, and clearance metadata."""
 
     query_text: str
     query_emb: list[float]
@@ -59,6 +67,7 @@ class CacheEntry:
     org_id: str
     role: str
     mode: str = "hybrid_rerank"
+    scope_key: str = ""
     created_at: float = field(default_factory=time.time)
     last_accessed: float = field(default_factory=time.time)
     access_count: int = 1
@@ -86,8 +95,9 @@ class SemanticQueryCache:
         role: str = "VIEWER",
         mode: str | None = None,
         threshold: float | None = None,
+        scope_key: str = "",
     ) -> Optional[Tuple[dict[str, Any], float]]:
-        """Look up response by cosine similarity within tenant org and role clearance.
+        """Look up response by cosine similarity within tenant org, file scope, and role clearance.
 
         Returns (response_payload, cosine_similarity) if a matching entry with
         cos >= threshold is found, otherwise None. Execution takes < 10ms.
@@ -101,7 +111,7 @@ class SemanticQueryCache:
         with self._lock:
             # 1. Exact string match fast-path
             for key, entry in list(self._cache.items()):
-                if entry.org_id != org_id:
+                if entry.org_id != org_id or entry.scope_key != scope_key:
                     continue
                 if mode and entry.mode != mode:
                     continue
@@ -129,7 +139,7 @@ class SemanticQueryCache:
             best_score = -1.0
 
             for key, entry in list(self._cache.items()):
-                if entry.org_id != org_id:
+                if entry.org_id != org_id or entry.scope_key != scope_key:
                     continue
                 if mode and entry.mode != mode:
                     continue
@@ -172,11 +182,12 @@ class SemanticQueryCache:
         role: str = "VIEWER",
         mode: str = "hybrid_rerank",
         associated_docs: Optional[List[str]] = None,
+        scope_key: str = "",
     ) -> None:
-        """Store a query response in the LRU cache."""
+        """Store a query response in the LRU cache scoped by tenant, role, mode, and file hashes."""
         with self._lock:
-            # Deduplicate by key if identical text, org, role, mode exists
-            key = f"{org_id}:{role.upper()}:{mode}:{query_text.strip().lower()}"
+            # Deduplicate by key if identical text, org, role, mode, and file scope exists
+            key = f"{org_id}:{role.upper()}:{mode}:{scope_key}:{query_text.strip().lower()}"
 
             if key in self._cache:
                 self._cache.move_to_end(key)
@@ -184,6 +195,7 @@ class SemanticQueryCache:
                 entry.query_emb = query_emb
                 entry.response_payload = response_payload
                 entry.last_accessed = time.time()
+                entry.scope_key = scope_key
                 entry.associated_docs = associated_docs or []
                 return
 
@@ -198,6 +210,7 @@ class SemanticQueryCache:
                 org_id=org_id,
                 role=role.upper(),
                 mode=mode,
+                scope_key=scope_key,
                 associated_docs=associated_docs or [],
             )
 

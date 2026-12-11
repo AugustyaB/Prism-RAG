@@ -716,11 +716,59 @@ body {
 /* --------------------------------------------------------------------------
    12. DOCUMENT CATALOG
    -------------------------------------------------------------------------- */
+.section-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.catalog-scope-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.doc-scope-pill {
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+}
+
+.doc-scope-pill.active {
+  color: var(--accent);
+  background: var(--accent-surface);
+  border-color: var(--border-focus);
+}
+
+.doc-scope-clear-btn {
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.625rem;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.doc-scope-clear-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-medium);
+}
+
 .doc-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 130px;
+  max-height: 148px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--border-medium) transparent;
@@ -735,10 +783,31 @@ body {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, background 0.2s;
+  cursor: pointer;
 }
 .doc-card:hover {
   border-color: var(--border-medium);
+}
+.doc-card.selected {
+  border-color: var(--border-focus);
+  background: var(--accent-surface);
+}
+
+.doc-card-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.doc-select-checkbox {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .doc-info {

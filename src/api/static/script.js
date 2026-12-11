@@ -62,6 +62,8 @@ const state = {
     documents: [],
     chunks: [],
   },
+  selectedFileHashes: new Set(),
+  loadedDocs: [],
   activeQueryAbortController: null,
   isSubmittingQuery: false,
 };
@@ -462,6 +464,10 @@ async function loadStorageStatus() {
 function applyRolePermissions(user) {
   const dropZone = document.getElementById('drop-zone');
   const fileInput = document.getElementById('file-input');
+  const docScopeClearBtn = document.getElementById('doc-scope-clear-btn');
+  if (docScopeClearBtn) {
+    docScopeClearBtn.addEventListener('click', () => clearDocumentScope());
+  }
   const docVisibility = document.getElementById('doc-visibility');
   const docRolesFieldset = document.getElementById('doc-roles');
   const resetMetricsBtn = document.getElementById('reset-metrics-btn');
@@ -1964,15 +1970,98 @@ function isDocPermittedForUser(doc, user) {
   return allowed.includes(roleUpper);
 }
 
+function getActiveSelectedFileHashes() {
+  if (!state.selectedFileHashes || state.selectedFileHashes.size === 0) return [];
+  const validHashes = new Set(
+    (state.loadedDocs || []).map((d) => d && d.file_hash).filter(Boolean)
+  );
+  return Array.from(state.selectedFileHashes).filter((h) => validHashes.has(h)).sort();
+}
+
+function reconcileSelectedFileHashes(docs) {
+  state.loadedDocs = Array.isArray(docs) ? docs : [];
+  if (!state.selectedFileHashes) {
+    state.selectedFileHashes = new Set();
+    return;
+  }
+  const validHashes = new Set(state.loadedDocs.map((d) => d && d.file_hash).filter(Boolean));
+  for (const h of Array.from(state.selectedFileHashes)) {
+    if (!validHashes.has(h)) {
+      state.selectedFileHashes.delete(h);
+    }
+  }
+}
+
+function updateDocumentScopeUI() {
+  const indicator = document.getElementById('doc-scope-indicator');
+  const clearBtn = document.getElementById('doc-scope-clear-btn');
+  const queryInput = document.getElementById('query-input');
+  const activeHashes = getActiveSelectedFileHashes();
+  const count = activeHashes.length;
+
+  if (indicator) {
+    indicator.textContent = count === 0 ? 'All files' : `${count} selected`;
+    indicator.classList.toggle('active', count > 0);
+  }
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', count === 0);
+  }
+  if (queryInput) {
+    if (count === 0) {
+      queryInput.placeholder = 'Ask about your documents...';
+    } else if (count === 1) {
+      const targetDoc = (state.loadedDocs || []).find((d) => d.file_hash === activeHashes[0]);
+      queryInput.placeholder = targetDoc
+        ? `Ask about ${targetDoc.filename}...`
+        : 'Ask across 1 selected document...';
+    } else {
+      queryInput.placeholder = `Ask across ${count} selected documents...`;
+    }
+  }
+}
+
+function syncDocumentCardSelectionStyles() {
+  const docList = document.getElementById('doc-list');
+  if (!docList) return;
+  docList.querySelectorAll('.doc-card[data-file-hash]').forEach((card) => {
+    const hash = card.dataset.fileHash;
+    const isSelected = Boolean(hash && state.selectedFileHashes.has(hash));
+    card.classList.toggle('selected', isSelected);
+    const cb = card.querySelector('.doc-select-checkbox');
+    if (cb) cb.checked = isSelected;
+  });
+}
+
+function toggleDocumentScope(fileHash, forceState = null) {
+  if (!fileHash) return;
+  const shouldSelect =
+    forceState !== null ? Boolean(forceState) : !state.selectedFileHashes.has(fileHash);
+  if (shouldSelect) {
+    state.selectedFileHashes.add(fileHash);
+  } else {
+    state.selectedFileHashes.delete(fileHash);
+  }
+  syncDocumentCardSelectionStyles();
+  updateDocumentScopeUI();
+}
+
+function clearDocumentScope() {
+  state.selectedFileHashes.clear();
+  syncDocumentCardSelectionStyles();
+  updateDocumentScopeUI();
+}
+
 function renderDocumentCards(docs, allowDelete = true) {
   const docList = document.getElementById('doc-list');
   const countEl = document.getElementById('accessible-docs-count');
   if (!docList) return;
 
+  reconcileSelectedFileHashes(docs);
   if (countEl) countEl.textContent = String(docs.length);
 
   if (docs.length === 0) {
     docList.innerHTML = '<p class="text-dim text-sm">No documents indexed for this tenant.</p>';
+    updateDocumentScopeUI();
     return;
   }
 
@@ -1983,8 +2072,12 @@ function renderDocumentCards(docs, allowDelete = true) {
 
   docList.innerHTML = '';
   docs.forEach((doc) => {
+    const isSelected = Boolean(doc.file_hash && state.selectedFileHashes.has(doc.file_hash));
     const card = document.createElement('div');
-    card.className = 'doc-card';
+    card.className = isSelected ? 'doc-card selected' : 'doc-card';
+    if (doc.file_hash) {
+      card.dataset.fileHash = doc.file_hash;
+    }
 
     const pages =
       doc.total_pages !== undefined
@@ -2015,6 +2108,29 @@ function renderDocumentCards(docs, allowDelete = true) {
       statusBadgeHtml = `<span class="doc-status-badge doc-status-queued">Queued${escapeHtml(qPos)}</span>`;
     }
 
+    const mainRow = document.createElement('div');
+    mainRow.className = 'doc-card-main';
+
+    if (doc.file_hash) {
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'doc-select-checkbox';
+      checkbox.checked = isSelected;
+      checkbox.title = `Scope search to ${doc.filename}`;
+      checkbox.setAttribute('aria-label', `Select ${doc.filename} for search`);
+      checkbox.addEventListener('change', (e) => {
+        e.stopPropagation();
+        toggleDocumentScope(doc.file_hash, checkbox.checked);
+      });
+      mainRow.appendChild(checkbox);
+
+      mainRow.addEventListener('click', (e) => {
+        if (e.target !== checkbox) {
+          toggleDocumentScope(doc.file_hash);
+        }
+      });
+    }
+
     const infoDiv = document.createElement('div');
     infoDiv.className = 'doc-info';
     infoDiv.innerHTML = `
@@ -2026,7 +2142,8 @@ function renderDocumentCards(docs, allowDelete = true) {
         ${statusBadgeHtml}
       </div>
     `;
-    card.appendChild(infoDiv);
+    mainRow.appendChild(infoDiv);
+    card.appendChild(mainRow);
 
     const canDeleteCard =
       allowDelete &&
@@ -2039,12 +2156,17 @@ function renderDocumentCards(docs, allowDelete = true) {
       delBtn.title = 'Delete document';
       delBtn.setAttribute('aria-label', `Delete ${doc.filename}`);
       delBtn.innerHTML = SVG_ICONS.trash;
-      delBtn.addEventListener('click', () => deleteDocument(doc.file_hash));
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteDocument(doc.file_hash);
+      });
       card.appendChild(delBtn);
     }
 
     docList.appendChild(card);
   });
+
+  updateDocumentScopeUI();
 }
 
 async function loadDocumentCatalog() {
@@ -2512,13 +2634,23 @@ async function runStaticShowcaseQuery(queryBody, signal) {
   const bundle = await getShowcaseBundle();
   const activeUser = state.currentUser || resolveDemoPersonaUser('admin_default');
   const accessibleDocs = bundle.documents.filter((d) => isDocPermittedForUser(d, activeUser));
+  const requestedHashes = Array.isArray(queryBody.file_hashes)
+    ? new Set(queryBody.file_hashes.filter((h) => typeof h === 'string' && h.trim()))
+    : null;
+  const scopedDocs =
+    requestedHashes && requestedHashes.size > 0
+      ? accessibleDocs.filter((d) => d.file_hash && requestedHashes.has(d.file_hash))
+      : accessibleDocs;
 
-  if (accessibleDocs.length === 0) {
+  if (scopedDocs.length === 0) {
+    const noAccessible = accessibleDocs.length === 0;
     const out = {
-      answer: `I cannot answer this based on accessible documents for tenant '${activeUser.org_id}'.`,
+      answer: noAccessible
+        ? `I cannot answer this based on accessible documents for tenant '${activeUser.org_id}'.`
+        : 'No selected documents are accessible for this query scope.',
       citations: [],
       abstained: true,
-      abstention_reason: 'RBAC_EMPTY_RETRIEVAL',
+      abstention_reason: noAccessible ? 'RBAC_EMPTY_RETRIEVAL' : 'EMPTY_RETRIEVAL',
       top_score: 0.0,
       mode: 'bm25_showcase',
       telemetry: {
@@ -2532,14 +2664,20 @@ async function runStaticShowcaseQuery(queryBody, signal) {
         estimated_cost_usd: 0,
       },
       reasoning_trace: [
-        { step: 'retrieval', title: 'RBAC Tenant Filter', detail: `0 documents accessible for ${activeUser.org_id}.` },
+        {
+          step: 'retrieval',
+          title: noAccessible ? 'RBAC Tenant Filter' : 'Document Scope Filter',
+          detail: noAccessible
+            ? `0 documents accessible for ${activeUser.org_id}.`
+            : '0 selected documents matched current scope.',
+        },
       ],
     };
     renderQueryResponse(out);
     return out;
   }
 
-  const permittedFiles = new Set(accessibleDocs.map((d) => d.filename));
+  const permittedFiles = new Set(scopedDocs.map((d) => d.filename));
   const rawTerms = tokenizeShowcaseText(queryBody.query).filter(
     (w) => !SHOWCASE_STOPWORDS.has(w) && (w.length >= 3 || /\d/.test(w))
   );
@@ -2547,7 +2685,12 @@ async function runStaticShowcaseQuery(queryBody, signal) {
 
   const scored = [];
   if (terms.length > 0) {
-    const candidateChunks = bundle.chunks.filter((c) => permittedFiles.has(c.pdf));
+    const candidateChunks = bundle.chunks.filter((c) => {
+      if (requestedHashes && requestedHashes.size > 0) {
+        return c.file_hash ? requestedHashes.has(c.file_hash) : permittedFiles.has(c.pdf);
+      }
+      return permittedFiles.has(c.pdf);
+    });
     for (const chunk of candidateChunks) {
       const hay = `${chunk.contextual_header || ''} ${chunk.text || ''}`.toLowerCase();
       const hayTokens = new Set(tokenizeShowcaseText(hay));
@@ -2685,7 +2828,11 @@ async function runStaticShowcaseQuery(queryBody, signal) {
       estimated_cost_usd: 0,
     },
     reasoning_trace: [
-      { step: 'retrieval', title: 'Client-Side Showcase Index', detail: `Matched ${topHits.length} blocks across ${accessibleDocs.length} indexed documents.` },
+      {
+        step: 'retrieval',
+        title: 'Client-Side Showcase Index',
+        detail: `Matched ${topHits.length} blocks across ${scopedDocs.length} ${requestedHashes && requestedHashes.size > 0 ? 'selected' : 'indexed'} document(s).`,
+      },
       { step: 'synthesis', title: 'Showcase Synthesis', detail: `Completed via ${providerStatus}.` },
     ],
   };
@@ -3435,6 +3582,10 @@ async function submitGroundedQuery(rawText, options = {}) {
       mode: state.mode,
       provider: state.provider,
     };
+    const selectedHashes = getActiveSelectedFileHashes();
+    if (selectedHashes.length > 0) {
+      queryBody.file_hashes = selectedHashes;
+    }
     if (state.geminiApiKey && state.geminiApiKey.trim()) {
       queryBody.api_key = state.geminiApiKey.trim();
     }
@@ -3462,6 +3613,10 @@ async function submitGroundedQuery(rawText, options = {}) {
 document.addEventListener('DOMContentLoaded', async () => {
   const dropZone = document.getElementById('drop-zone');
   const fileInput = document.getElementById('file-input');
+  const docScopeClearBtn = document.getElementById('doc-scope-clear-btn');
+  if (docScopeClearBtn) {
+    docScopeClearBtn.addEventListener('click', () => clearDocumentScope());
+  }
   const modeBtns = document.querySelectorAll('#mode-selector .pill-btn[data-mode]');
   const providerBtns = document.querySelectorAll('#provider-selector .toggle-btn[data-provider]');
   const personaBtns = document.querySelectorAll('.persona-btn[data-persona]');

@@ -402,6 +402,44 @@ def run_mode_a_vercel_mirror(playwright: Any) -> dict[str, Any]:
             "Expected citations on grounded showcase answer"
         )
 
+        # Verify file-scoped retrieval filtering in Document Catalog (choose specific files for search)
+        assert page.locator("#doc-scope-indicator").inner_text().strip() == "All files"
+        assert page.locator("#doc-scope-clear-btn").evaluate("el => el.classList.contains('hidden')")
+        page.locator('input[aria-label="Select compliance_policy.pdf for search"]').click()
+        assert page.locator("#doc-scope-indicator").inner_text().strip() == "1 selected"
+        assert page.locator("#doc-list .doc-card.selected").count() == 1
+        assert not page.locator("#doc-scope-clear-btn").evaluate("el => el.classList.contains('hidden')")
+
+        # Querying an AetherDB question while scoped ONLY to compliance_policy.pdf must abstain cleanly
+        expected_abst_count = page.locator(".abstention-banner").count() + 1
+        chat_input.fill("What is the quorum formula in AetherDB?")
+        page.locator("#send-btn").click()
+        page.wait_for_function(
+            f"document.querySelectorAll('.abstention-banner').length >= {expected_abst_count}",
+            timeout=5000,
+        )
+        assert "LOW_CONFIDENCE" in page.locator(".abstention-banner").last.inner_text()
+
+        # Clear scope filter back to All files and verify clean reset
+        page.locator("#doc-scope-clear-btn").click()
+        assert page.locator("#doc-scope-indicator").inner_text().strip() == "All files"
+        assert page.locator("#doc-list .doc-card.selected").count() == 0
+
+        # Scope strictly to browser-uploaded showcase_notes.md and verify isolated retrieval
+        page.locator('input[aria-label="Select showcase_notes.md for search"]').click()
+        assert page.locator("#doc-scope-indicator").inner_text().strip() == "1 selected"
+        prev_ai_count = page.locator(".msg.msg-ai").count()
+        chat_input.fill("What latency buffer protocol is used?")
+        page.locator("#send-btn").click()
+        page.wait_for_function(
+            f"document.querySelectorAll('.msg.msg-ai').length > {prev_ai_count}",
+            timeout=8000,
+        )
+        scoped_msg_text = page.locator(".msg.msg-ai").last.inner_text()
+        assert "showcase_notes.md" in scoped_msg_text and "tech_manual.pdf" not in scoped_msg_text
+        page.locator("#doc-scope-clear-btn").click()
+        assert page.locator("#doc-scope-indicator").inner_text().strip() == "All files"
+
         # Verify abstention on both synthetic and natural-language out-of-domain queries
         for ood_q in (
             "xyzzy_nonexistent_quantum_banana_99999",

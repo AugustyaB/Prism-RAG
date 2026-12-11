@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=10" />
 </head>
 <body>
   <!-- Ambient Background Glows -->
@@ -217,10 +217,16 @@
 
       <!-- Active Document Catalog -->
       <section id="doc-catalog-section" class="sidebar-section">
-        <h3 class="section-title">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-          Document Catalog
-        </h3>
+        <div class="section-header-row">
+          <h3 class="section-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+            Document Catalog
+          </h3>
+          <div class="catalog-scope-controls">
+            <span id="doc-scope-indicator" class="doc-scope-pill" title="Select files below to restrict search">All files</span>
+            <button id="doc-scope-clear-btn" type="button" class="doc-scope-clear-btn hidden" title="Clear document filter and search all accessible files">Clear</button>
+          </div>
+        </div>
         <div id="doc-list" class="doc-list">
           <p class="text-dim text-sm">No documents indexed yet.</p>
         </div>
@@ -727,6 +733,6 @@
   </div>
 
   <!-- Single script entry -->
-  <script src="script.js?v=16"></script>
+  <script src="script.js?v=17"></script>
 </body>
 </html>
