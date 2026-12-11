@@ -1464,6 +1464,20 @@ body {
     padding: 6px 12px;
     gap: 6px 8px;
   }
+  .top-nav-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+    margin-left: 0;
+  }
+  .session-indicator-badge {
+    max-width: 140px;
+  }
+  .session-nav-btn {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+  }
   .brand-text {
     display: flex;
     align-items: center;
@@ -1471,7 +1485,7 @@ body {
   }
   .top-nav-brand h1 {
     font-size: 0.78rem;
-    max-width: 145px;
+    max-width: 185px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2708,4 +2722,96 @@ body {
   color: var(--text-secondary);
   font-size: 0.6875rem;
   line-height: 1.45;
+}
+
+/* ==========================================================================
+   29. RESILIENCE, FALLBACK NOTICES, RETRY CONTROLS & DISMISS (v3.1.1)
+   ========================================================================== */
+.upload-dismiss-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.upload-dismiss-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--border-subtle);
+}
+
+.partial-stream-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.08);
+  color: #fbbf24;
+  font-size: 0.71875rem;
+}
+
+.query-error-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+  color: #fca5a5;
+  font-size: 0.78rem;
+}
+
+.retry-query-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--accent);
+  font-size: 0.71875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.retry-query-btn:hover {
+  background: rgba(16, 185, 129, 0.24);
+}
+
+.drawer-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.08);
+  color: #fbbf24;
+  font-size: 0.75rem;
+}
+.drawer-status-banner.hidden { display: none; }
+
+.showcase-note-box {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font-size: 0.71875rem;
 }

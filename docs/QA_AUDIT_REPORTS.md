@@ -18,6 +18,7 @@ This document maintains the official, permanent audit record for each phase of *
 10. [Phase 2.10 Certification Report (v2.10.0) — Native Agentic Intelligence & Tool Dispatcher](#phase-210-certification-report-v2100--native-agentic-intelligence--tool-dispatcher)
 11. [Phase 3.1 Certification Report (v3.1.0) — Mathematical Optimization & Numerical Stability Audit](#phase-31-certification-report-v310--mathematical-optimization--numerical-stability-audit)
 12. [Phase 3.1 Tier 1 Certification Report (v3.1.0) — Tier 1 Performance Acceleration, Streaming & CI/CD Audit](#phase-31-tier-1-certification-report-v310--tier-1-performance-acceleration-streaming--cicd-audit)
+13. [Phase 3.1.1 Certification Report (v3.1.1) — Pre-Push Simulation & Fallback Hardening](#phase-311-certification-report-v311--pre-push-simulation--fallback-hardening)
 
 ---
 
@@ -683,7 +684,45 @@ During deep QA audit of the Phase 3.1 mathematical enhancements (BM25+ saturatio
 - **Zero Live Database Pollution:**
   - Verified: `data/metadata.db` remains 100% unpolluted by test executions.
 
+---
 
+## Phase 3.1.1 Certification Report (v3.1.1) — Pre-Push Simulation & Fallback Hardening
 
+- **Date Certified:** 2026-12-11
+- **Role:** QA Auditor
+- **Scope:** `Phase 3.1.1 Wave 1–3` (`Sec 1–6` — Layers `L1`, `L2`, `L3`, `L4`, `L5A`, `L5B`)
+- **Certification Status:** **PASSED (100%)**
+
+### 1. Edge-Case & Concurrency Hardening Remediations (Wave 3 QA Deep Audit)
+1. **Live DB Session Factory Leak (`src/api/server.py`, `tests/test_fsm_and_chat_api.py`, `tests/test_web_studio_streaming.py`, `tests/test_phase3_1_tier1_upgrades.py`):**
+   - *Finding:* `ensure_services_initialized()` bound `memory_manager = ConversationMemoryManager(session_factory=SessionLocal)` at init time and skipped re-creation when `job_manager` already existed; additionally `test_fsm_and_chat_api.py` called `ensure_services_initialized()` directly against live `data/metadata.db`. This caused `chat_sessions`, `chat_messages`, and `query_telemetry` test rows to leak into `data/metadata.db`.
+   - *Fix:* Switched `server.py` to `session_factory=lambda: SessionLocal()` with self-healing `memory_manager` / `agentic_pipeline` initialization, isolated `test_fsm_and_chat_api.py` with `tmp_path` SQLite fixtures, aligned `mem_mod`/`tools_mod` session bindings in streaming/tier1 tests, and purged historical leaked test rows from `data/metadata.db`.
+2. **EasyOCR Timed-Out Worker C++ Thread Collision (`src/ingestion/ocr.py`):**
+   - *Finding:* `_readtext_with_timeout()` abandoned timed-out `ThreadPoolExecutor` workers running EasyOCR PyTorch CRAFT layers; subsequent OCR requests entered `self.reader.readtext()` concurrently and triggered Windows C++ access violations (`_conv_forward` / `_max_pool2d`).
+   - *Fix:* Serialized EasyOCR initialization and `readtext` calls via `_EASYOCR_RUNTIME_LOCK` and a bounded `max_workers=1` executor (`_ocr_executor`), cancelling timed-out queued futures cleanly.
+3. **375px Mobile Header Clipping (`src/api/static/style.css`):**
+   - *Finding:* At `375x812` mobile viewport, `.top-nav-actions` lacked `flex-wrap: wrap`, clipping `#user-profile-btn` and header action buttons beyond `x = 375px` (`273px..441px`).
+   - *Fix:* Updated `@media (max-width: 640px)` to wrap `.top-nav-actions` and constrain `.session-indicator-badge` and `.session-nav-btn`, keeping all interactive controls inside `[0, 375]px`.
+4. **Overlapping Query Sequence State Guard (`src/api/static/script.js`):**
+   - *Finding:* Aborting an in-flight `submitGroundedQuery()` allowed the aborted call's `finally` block to reset `state.isSubmittingQuery = false` and re-enable `#send-btn` while the newer query remained active.
+   - *Fix:* Guarded `finally` state cleanup with monotonic `submissionSeq === state.querySeq`.
+5. **Windows Python 3.13 + PyTorch/Safetensors Test Runner Compatibility (`pytest.ini`):**
+   - *Finding:* Python 3.13's `faulthandler` Vectored Exception Handler terminated Windows test runs during `transformers`/`safetensors` meta-model tensor slicing (`torch/storage.py:469`).
+   - *Fix:* Configured `addopts = -p no:faulthandler` in `pytest.ini` and released `srv.embedder._reranker` in `test_phase2_10_agentic_rag.py` teardown.
+
+### 2. Playwright Vercel-Parity & Browser Chaos Simulation (`tests/playwright_audit/run_simulations.py`)
+- **Mode A (Vercel Static Edge Mirror):**
+  - Served `src/api/static/` on an ephemeral localhost port with `cleanUrls: true` and `404` on all `/api/*` routes.
+  - Verified: `0` console errors, `0` page errors, `0` `AUTH ERROR`, `#login-gate-overlay` hidden, `#cloud-demo-banner` visible, `3` benchmark docs auto-loaded on boot from `demo_benchmark_index.json` with non-zero pages/chunks, `#drop-zone` locked (`aria-disabled="true"`, `pointer-events: none`), BM25 query citations rendered, `LOW_CONFIDENCE` abstention banner on out-of-domain queries, and clean showcase fallbacks in Metrics & Profile drawers.
+- **Mode B (Full-Stack Chaos Proxy):**
+  - Isolated ephemeral FastAPI + temporary SQLite DB (`0` live DB/Qdrant/AutoIngest contact) + Playwright `page.route()` fault injection.
+  - Verified: corrupted `rag_access_token` / `rag_active_session_id` / whitespace `rag_gemini_api_key` boot recovery, SSE `405` & non-session `404` sync downgrade to `/api/query`, `degraded_extractive` provider notice badge, mid-stream SSE abort token preservation + `.partial-stream-banner` + Retry button, uvicorn-delayed `SLOW_RACE_1` vs `FAST_RACE_2` `AbortController` race isolation, `429 Retry-After: 2` error card, XSS citation neutralization (`window.__xss === undefined`), `500` Metrics & Profile drawer resilience, and `375x812` mobile zero-overflow + control bounding box bounds.
+
+### 3. Final Post-Edit Empirical Verification Matrix
+- **Playwright Simulations (Mode A + Mode B):** `PASSED (100%)` in `13s`
+- **AST Layer & Visual Rules (`check_architecture_layers.py`):** `PASSED` — `42/42` active files verified across `L1–L5B × Sec 1–6` (`0` violations, zero blue/purple/emojis/inline JS).
+- **Frontend JS Syntax (`node --check src/api/static/script.js`):** `PASSED` (`0` errors).
+- **Full Regression Suite (`pytest tests/ --ignore=tests/playwright_audit/run_studio_audit.py -q`):** `172/172 PASSED (100%)` in `93.73s` (`test_phase2_5_observability_resilience.py::test_generator_failure_and_abstention_resilience` updated for the grounded extractive fallback token behavior).
+- **Zero Live Database Pollution:** Verified `data/metadata.db` post-suite state remains clean (`chat_sessions: 0`, `chat_messages: 0`, canonical `users: 6`, `telemetry: 4` real queries).
 
 

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 import signal
+import threading
 import numpy as np
 from io import BytesIO
 from pathlib import Path
@@ -20,6 +22,11 @@ from src.config import settings
 class OcrTimeoutError(Exception):
     """Raised when OCR exceeds the configured timeout."""
     pass
+
+
+# EasyOCR / PyTorch CRAFT CNN forward passes are not thread-safe when an
+# orphaned timed-out worker overlaps a subsequent readtext call.
+_EASYOCR_RUNTIME_LOCK = threading.Lock()
 
 
 class OcrEngine:
@@ -55,26 +62,29 @@ class OcrEngine:
             
         self.languages = languages or settings.ocr_languages
         self._reader = None  # Lazy init
+        self._ocr_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ocr_worker")
 
     @property
     def reader(self):
         """Lazily initialize EasyOCR reader on first access."""
         if self._reader is None:
-            logger.info(
-                "Initializing EasyOCR (GPU={}, languages={})",
-                self.gpu,
-                self.languages,
-            )
-            try:
-                import easyocr
-                self._reader = easyocr.Reader(
-                    self.languages,
-                    gpu=self.gpu,
-                )
-                logger.info("EasyOCR initialized successfully")
-            except Exception as e:
-                logger.error("Failed to initialize EasyOCR: {}", e)
-                raise
+            with _EASYOCR_RUNTIME_LOCK:
+                if self._reader is None:
+                    logger.info(
+                        "Initializing EasyOCR (GPU={}, languages={})",
+                        self.gpu,
+                        self.languages,
+                    )
+                    try:
+                        import easyocr
+                        self._reader = easyocr.Reader(
+                            self.languages,
+                            gpu=self.gpu,
+                        )
+                        logger.info("EasyOCR initialized successfully")
+                    except Exception as e:
+                        logger.error("Failed to initialize EasyOCR: {}", e)
+                        raise
         return self._reader
 
     def _render_page_to_image(
@@ -113,20 +123,25 @@ class OcrEngine:
 
     def _readtext_with_timeout(self, img_array: np.ndarray) -> list[str]:
         """Run EasyOCR readtext bounded by settings.ocr_timeout_seconds."""
-        from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
-
         timeout_s = max(1, int(settings.ocr_timeout_seconds))
-        executor = ThreadPoolExecutor(max_workers=1)
-        future = executor.submit(self.reader.readtext, img_array, detail=0)
+
+        def _serialized_read() -> list[str]:
+            reader_inst = self.reader
+            if not _EASYOCR_RUNTIME_LOCK.acquire(timeout=timeout_s):
+                raise OcrTimeoutError(f"OCR runtime lock busy past {timeout_s}s")
+            try:
+                return reader_inst.readtext(img_array, detail=0)
+            finally:
+                _EASYOCR_RUNTIME_LOCK.release()
+
+        future = self._ocr_executor.submit(_serialized_read)
         try:
             return future.result(timeout=timeout_s)
         except FuturesTimeoutError as exc:
-            executor.shutdown(wait=False, cancel_futures=True)
+            future.cancel()
             raise OcrTimeoutError(
                 f"OCR exceeded timeout of {timeout_s}s"
             ) from exc
-        finally:
-            executor.shutdown(wait=False)
 
     def extract_text(self, page: fitz.Page, page_num: int) -> str:
         """Extract text from a full page image using OCR.

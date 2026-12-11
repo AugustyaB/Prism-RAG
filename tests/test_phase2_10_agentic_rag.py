@@ -150,6 +150,10 @@ def setup_phase210_test_environment(tmp_path_factory):
     mem_mod.SessionLocal = orig_session
     srv.memory_manager = orig_srv_memory_mgr
     srv.agentic_pipeline = orig_srv_agentic_pipeline
+    if srv.embedder is not None and getattr(srv.embedder, "_reranker", None) is not None:
+        srv.embedder._reranker = None
+        import gc
+        gc.collect()
 
 
 @pytest.fixture()

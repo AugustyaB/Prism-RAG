@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-18181b.svg)](https://www.python.org/)
-[![Live Demo Branch](https://img.shields.io/badge/Vercel-Live_Showcase_Branch-10b981.svg)](https://github.com/AugustyaB/Prism-RAG/tree/demo)
+[![Live Web Showcase](https://img.shields.io/badge/Vercel-Cloud_Showcase-10b981.svg)](https://prism-rag-seven.vercel.app/)
 
 An enterprise-grade, self-hosted, GPU-accelerated **Agentic Retrieval-Augmented Generation (RAG)** platform built with **Python, FastAPI, Qdrant Hybrid Search, SQLAlchemy, PyMuPDF, EasyOCR, and SentenceTransformers**.
 
@@ -47,7 +47,7 @@ Designed to ingest massive, heterogeneous enterprise documents (technical manual
 * **Corpus-Level $\text{nDCG}@K$ & Harmonic Composite Quality Score ($Q_{\text{RAG}}$)**: Position-weighted ranking evaluation alongside a 4-way harmonic mean severely penalizing single-metric collapse.
 * **Welford Streaming $\mathcal{O}(1)$ $Z$-Score Anomaly Detection & EMA Stage Drift**: One-pass running mean/variance tracking flags latency anomalies ($Z \ge 3.0$) and tracks stage drift ($\beta=0.90$).
 * **Exponential Backoff with Full Decorrelated Jitter & Ingestion ETA**: Worker queue decoupling with linear regression page ETA estimation.
-* **CI/CD Hardening & Vercel Zero-Config Static Web Studio**: Ubuntu headless system library compatibility (`libgl1`, `libglib2.0-0`) and static build automation via `vercel.json`.
+* **CI/CD Hardening, Capability Handshake & Static Cloud Showcase (`v3.1.1`)**: Ubuntu headless system library compatibility (`libgl1`, `libglib2.0-0`), zero-I/O `GET /api/capabilities` mode negotiation, static showcase bundle (`demo_benchmark_index.json`), strict `401`-only auth error separation, SSE-to-sync fallback, and Playwright Vercel-edge parity simulations.
 
 ### 5. Hybrid Search, RRF & Cross-Encoder Reranking (`Sec 1`)
 * **Cross-Page Parent-Child Chunking (`SemanticChunker`)**: Indexes granular child chunks (`~300 chars`) linked to broad cross-page parent contexts (`~1200 chars`).

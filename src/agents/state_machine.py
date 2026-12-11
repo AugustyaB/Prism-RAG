@@ -12,7 +12,11 @@ from src.agents.memory import ConversationMemoryManager
 from src.agents.tools import execute_tool
 from src.config import settings
 from src.database.vector_store import VectorStore
-from src.generation.generator import get_generator, synthesize_extractive_answer
+from src.generation.generator import (
+    get_generator,
+    is_provider_error_text,
+    synthesize_extractive_answer,
+)
 from src.retrieval.retriever import Retriever
 from src.utils.telemetry import count_tokens
 
@@ -321,22 +325,25 @@ class AgenticRAGPipeline:
                 prompt_tokens = count_tokens(composite_context + " " + query)
                 completion_tokens = count_tokens(answer)
 
-            # Check for offline failure strings
-            if (
-                "Error: LM Studio is not running" in answer
-                or "Error connecting to" in answer
-                or "Local LLM timed out" in answer
-            ):
+            # Check for offline or provider error strings
+            if is_provider_error_text(answer):
                 has_gemini = bool(api_key or settings.gemini_api_key)
                 if has_gemini and provider != "gemini":
                     gem_gen = get_generator("gemini", api_key=api_key)
-                    answer = gem_gen.generate(query, composite_context)
-                    state["provider_status"] = "live"
-                    state["provider_fallback"] = True
+                    gem_answer = gem_gen.generate(query, composite_context)
+                    if not is_provider_error_text(gem_answer):
+                        answer = gem_answer
+                        state["provider_status"] = "live"
+                        state["provider_fallback"] = True
+                    else:
+                        answer = synthesize_extractive_answer(query, composite_context)
+                        state["provider_status"] = "degraded_extractive"
+                        state["provider_fallback"] = True
                 else:
                     answer = synthesize_extractive_answer(query, composite_context)
                     state["provider_status"] = "degraded_extractive"
                     state["provider_fallback"] = True
+                completion_tokens = count_tokens(answer)
         except Exception as exc:
             logger.warning("Generator invocation exception ({}): falling back to extractive synthesis.", exc)
             answer = synthesize_extractive_answer(query, composite_context)

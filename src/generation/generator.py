@@ -12,8 +12,48 @@ import requests
 from src.config import settings
 
 
+ERROR_RESPONSE_MARKERS: tuple[str, ...] = (
+    "error: lm studio is not running",
+    "error connecting to",
+    "local llm timed out",
+    "error: unexpected response from lm studio",
+    "error querying gemini api:",
+    "error generating response:",
+)
+
+
+def is_provider_error_text(text: str | None) -> bool:
+    """Return True when a generator returned an inline error string instead of a grounded answer."""
+    if not text or not isinstance(text, str):
+        return False
+    lowered = text.strip().lower()
+    return any(marker in lowered for marker in ERROR_RESPONSE_MARKERS)
+
+
 class BaseGenerator(ABC):
     """Abstract base class for LLM generation strategies."""
+
+    def __init__(self) -> None:
+        self.last_stream_status: str = "live"
+        self.last_stream_fallback: bool = False
+        self.last_stream_error: str | None = None
+
+    def _reset_stream_state(self) -> None:
+        """Clear per-stream fallback tracking flags before starting a new stream."""
+        self.last_stream_status = "live"
+        self.last_stream_fallback = False
+        self.last_stream_error = None
+
+    def _fallback_or_raise(
+        self, query: str, context: str, exc: Exception, raise_on_error: bool
+    ) -> Generator[str, None, None]:
+        """Record stream failure metadata and either re-raise or yield extractive fallback."""
+        self.last_stream_status = "degraded_extractive"
+        self.last_stream_fallback = True
+        self.last_stream_error = str(exc)
+        if raise_on_error:
+            raise exc
+        yield from stream_extractive_answer(query, context)
 
     @abstractmethod
     def generate(self, query: str, context: str) -> str:
@@ -29,13 +69,19 @@ class BaseGenerator(ABC):
         pass
 
     def stream_generate(
-        self, query: str, context: str = ""
+        self, query: str, context: str = "", raise_on_error: bool = False
     ) -> Generator[str, None, None]:
         """Yield tokens or text chunks as they are generated.
 
         Default fallback implementation splits the generated response into tokens.
         """
+        self._reset_stream_state()
         full_answer = self.generate(query, context)
+        if is_provider_error_text(full_answer):
+            yield from self._fallback_or_raise(
+                query, context, RuntimeError(full_answer), raise_on_error
+            )
+            return
         tokens = re.findall(r"\S+\s*|\s+", full_answer)
         for token in tokens:
             yield token
@@ -96,8 +142,9 @@ class OllamaGenerator(BaseGenerator):
             return f"Error connecting to local Ollama service: {e}"
 
     def stream_generate(
-        self, query: str, context: str = ""
+        self, query: str, context: str = "", raise_on_error: bool = False
     ) -> Generator[str, None, None]:
+        self._reset_stream_state()
         prompt = self._build_prompt(query, context) if context else query
         payload = {
             "model": settings.ollama_model,
@@ -129,7 +176,7 @@ class OllamaGenerator(BaseGenerator):
                         continue
         except Exception as e:
             logger.error("Ollama streaming failed: {}", e)
-            yield from stream_extractive_answer(query, context)
+            yield from self._fallback_or_raise(query, context, e, raise_on_error)
 
 
 class LMStudioGenerator(BaseGenerator):
@@ -178,8 +225,9 @@ class LMStudioGenerator(BaseGenerator):
             return f"Error connecting to LM Studio: {e}"
 
     def stream_generate(
-        self, query: str, context: str = ""
+        self, query: str, context: str = "", raise_on_error: bool = False
     ) -> Generator[str, None, None]:
+        self._reset_stream_state()
         prompt = self._build_prompt(query, context) if context else query
         payload = {
             "model": settings.lmstudio_model,
@@ -227,7 +275,7 @@ class LMStudioGenerator(BaseGenerator):
                             continue
         except Exception as e:
             logger.error("LM Studio streaming failed: {}", e)
-            yield from stream_extractive_answer(query, context)
+            yield from self._fallback_or_raise(query, context, e, raise_on_error)
 
 
 class GeminiGenerator(BaseGenerator):
@@ -259,8 +307,9 @@ class GeminiGenerator(BaseGenerator):
             return f"Error querying Gemini API: {e}"
 
     def stream_generate(
-        self, query: str, context: str = ""
+        self, query: str, context: str = "", raise_on_error: bool = False
     ) -> Generator[str, None, None]:
+        self._reset_stream_state()
         prompt = self._build_prompt(query, context) if context else query
         logger.info("Streaming query from Gemini API with model {}", settings.gemini_model)
         try:
@@ -272,7 +321,7 @@ class GeminiGenerator(BaseGenerator):
                     yield chunk.text
         except Exception as e:
             logger.error("Gemini streaming failed: {}", e)
-            yield from stream_extractive_answer(query, context)
+            yield from self._fallback_or_raise(query, context, e, raise_on_error)
 
 
 def synthesize_extractive_answer(query: str, context: str) -> str:

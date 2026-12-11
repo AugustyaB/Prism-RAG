@@ -7,18 +7,58 @@
 // ---------------------------------------------------------------------------
 // 1. STATE STORE & PRE-SEEDED DEMO PERSONAS
 // ---------------------------------------------------------------------------
+function safeStorageGet(key, fallback = null) {
+  try {
+    const val = localStorage.getItem(key);
+    return val !== null ? val : fallback;
+  } catch (_err) {
+    return fallback;
+  }
+}
+
+function safeStorageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (_err) {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+function safeStorageRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch (_err) {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
 const state = {
   currentUser: null,
   token: null,
   mode: 'hybrid_rerank',
   provider: 'lmstudio',
-  geminiApiKey: localStorage.getItem('rag_gemini_api_key') || '',
-  activeSessionId: localStorage.getItem('rag_active_session_id') || null,
+  geminiApiKey: safeStorageGet('rag_gemini_api_key', ''),
+  activeSessionId: safeStorageGet('rag_active_session_id', null),
   sessionTurnCount: 0,
   pollingIntervals: {},
   pollingTimeouts: {},
+  pollingAbortControllers: {},
   uploadQueue: {},
   cooldownCountdownTimer: null,
+  capabilities: {
+    mode: 'full_stack',
+    auth_enabled: false,
+    upload_enabled: true,
+    stream_enabled: true,
+    sessions_enabled: true,
+    metrics_enabled: true,
+    team_enabled: true,
+    storage_config_enabled: true,
+  },
+  capabilitiesLoaded: false,
+  demoIndex: null,
+  activeQueryAbortController: null,
+  isSubmittingQuery: false,
 };
 
 const DEMO_PERSONAS = {
@@ -76,6 +116,7 @@ const SVG_ICONS = {
 function escapeHtml(raw) {
   if (raw === null || raw === undefined) return '';
   return String(raw)
+    .replace(/\uFFFD/g, ' ')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -107,10 +148,31 @@ function formatHttpError(res, data, fallbackMsg) {
     const retryAfter = res.headers.get('Retry-After') || '60';
     return `Rate limit exceeded (HTTP 429). Retry after ${retryAfter}s.`;
   }
-  if (res.status === 401) {
-    return data.detail || 'Authentication session expired (HTTP 401). Please switch or refresh persona.';
+  if (isStrictAuthFailure(res)) {
+    return (data && data.detail) || 'Authentication session expired (HTTP 401). Please switch or sign in.';
   }
-  return data.detail || `${fallbackMsg} (HTTP ${res.status})`;
+  if (res.status === 404) {
+    return (data && data.detail) || `${fallbackMsg} (Endpoint unavailable · HTTP 404)`;
+  }
+  return (data && data.detail) || `${fallbackMsg} (HTTP ${res.status})`;
+}
+
+function isStrictAuthFailure(res) {
+  return Boolean(
+    res && res.status === 401 && state.capabilities && state.capabilities.auth_enabled === true
+  );
+}
+
+function abortActiveQuery() {
+  if (state.activeQueryAbortController) {
+    try {
+      state.activeQueryAbortController.abort();
+    } catch (_err) {}
+    state.activeQueryAbortController = null;
+  }
+  state.isSubmittingQuery = false;
+  const sendBtn = document.getElementById('send-btn');
+  if (sendBtn) sendBtn.disabled = false;
 }
 
 function roleClassFor(role) {
@@ -131,6 +193,14 @@ function clearAllPollingIntervals() {
     Object.keys(state.pollingTimeouts).forEach((jobId) => {
       clearTimeout(state.pollingTimeouts[jobId]);
       delete state.pollingTimeouts[jobId];
+    });
+  }
+  if (state.pollingAbortControllers) {
+    Object.keys(state.pollingAbortControllers).forEach((jobId) => {
+      try {
+        state.pollingAbortControllers[jobId].abort();
+      } catch (_err) {}
+      delete state.pollingAbortControllers[jobId];
     });
   }
   state.uploadQueue = {};
@@ -242,11 +312,18 @@ function updateProfileDrawer(user) {
 
   // Team management section visibility
   const teamSection = document.getElementById('team-management-section');
+  const teamList = document.getElementById('team-users-list');
   if (teamSection) {
     const canManageTeam = ['ADMIN', 'MANAGER'].includes(roleUpper);
     teamSection.classList.toggle('hidden', !canManageTeam);
     if (canManageTeam) {
-      loadTeamMembers(roleUpper === 'ADMIN');
+      if (state.capabilities && !state.capabilities.team_enabled) {
+        if (teamList) {
+          teamList.innerHTML = '<div class="showcase-note-box">Team & RBAC directory management requires a full-stack backend deployment.</div>';
+        }
+      } else {
+        loadTeamMembers(roleUpper === 'ADMIN');
+      }
     }
   }
 }
@@ -338,6 +415,16 @@ async function loadStorageStatus() {
   const cloudFields = document.getElementById('cloud-storage-fields');
   const cloudQdrantUrl = document.getElementById('cloud-qdrant-url');
   const cloudDbUrl = document.getElementById('cloud-database-url');
+  const storageTestStatus = document.getElementById('storage-test-status');
+
+  if (state.capabilities && !state.capabilities.storage_config_enabled) {
+    if (storageTestStatus) {
+      storageTestStatus.textContent = 'Cloud Showcase uses a static pre-indexed bundle (no server storage backend).';
+      storageTestStatus.className = 'storage-test-status';
+      storageTestStatus.classList.remove('hidden');
+    }
+    return;
+  }
 
   try {
     const res = await fetch('/api/config/storage-status', {
@@ -376,8 +463,9 @@ function applyRolePermissions(user) {
   const dropzoneText = dropZone ? dropZone.querySelector('.dropzone-text') : null;
 
   const roleUpper = user && user.role ? user.role.toUpperCase() : '';
-  const canUpload = Boolean(['ADMIN', 'MANAGER'].includes(roleUpper));
-  const isAdmin = roleUpper === 'ADMIN';
+  const serverUploadAllowed = !state.capabilities || state.capabilities.upload_enabled !== false;
+  const canUpload = Boolean(serverUploadAllowed && ['ADMIN', 'MANAGER'].includes(roleUpper));
+  const isAdmin = roleUpper === 'ADMIN' && serverUploadAllowed;
 
   if (dropZone) {
     dropZone.classList.toggle('disabled', !canUpload);
@@ -386,9 +474,13 @@ function applyRolePermissions(user) {
     dropZone.setAttribute('aria-disabled', canUpload ? 'false' : 'true');
   }
   if (dropzoneText) {
-    dropzoneText.textContent = canUpload
-      ? 'Drag and drop PDF here'
-      : 'Upload restricted (ADMIN / MANAGER only)';
+    if (!serverUploadAllowed) {
+      dropzoneText.textContent = 'Static Showcase: PDF upload disabled';
+    } else {
+      dropzoneText.textContent = canUpload
+        ? 'Drag and drop PDF here'
+        : 'Upload restricted (ADMIN / MANAGER only)';
+    }
   }
   if (fileInput) {
     fileInput.disabled = !canUpload;
@@ -425,6 +517,9 @@ function updateGeminiKeyStatusUI() {
 }
 
 async function checkLlmStatus() {
+  if (state.capabilities && state.capabilities.mode === 'static_showcase') {
+    return;
+  }
   try {
     const res = await fetch('/api/config/llm-status', {
       headers: getAuthHeaders(),
@@ -442,7 +537,7 @@ async function checkLlmStatus() {
       }
     }
   } catch (err) {
-    console.error('LLM status check error:', err);
+    console.warn('LLM status check unavailable:', err);
   }
 }
 
@@ -495,6 +590,7 @@ async function loginPersona(personaKey) {
   const credentials = DEMO_PERSONAS[personaKey];
   if (!credentials) return;
 
+  abortActiveQuery();
   clearAllPollingIntervals();
 
   // Highlight selected persona button immediately for responsive feedback
@@ -502,6 +598,28 @@ async function loginPersona(personaKey) {
   personaBtns.forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.persona === personaKey);
   });
+
+  if (state.capabilities && state.capabilities.mode === 'static_showcase') {
+    state.token = null;
+    activateOpenSession(resolveDemoPersonaUser(personaKey), personaKey, 'Cloud Showcase');
+    const chatHistory = document.getElementById('chat-history');
+    if (chatHistory) {
+      chatHistory.innerHTML = `
+        <div class="empty-state">
+          <div class="icon-pulse">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </div>
+          <h2>Ready to analyze</h2>
+          <p>Switched to <strong>${escapeHtml(credentials.label)}</strong> (Tenant: <code>${escapeHtml(state.currentUser.org_id)}</code>, Tier: <code>${escapeHtml(state.currentUser.role)}</code>) in Cloud Showcase mode.</p>
+        </div>
+      `;
+    }
+    await loadDocumentCatalog();
+    return;
+  }
 
   try {
     let res = await fetch('/api/auth/login', {
@@ -528,31 +646,32 @@ async function loginPersona(personaKey) {
 
     const data = await safeParseJson(res);
     if (!res.ok || !data || !data.user) {
-      if (res.status === 401 && !isCloudShowcase()) {
+      if (isStrictAuthFailure(res)) {
         setConnectionStatus(false, 'Auth Error');
         return;
       }
-      // Static host or open-access mode: switch persona cleanly without auth blocking
+      // Static edge 404 or open-access fallback: switch persona cleanly without auth blocking
       state.token = null;
       activateOpenSession(
         resolveDemoPersonaUser(personaKey),
         personaKey,
-        isCloudShowcase() ? 'Live Web Demo' : 'Open Access'
+        state.capabilities.auth_enabled ? 'Connected' : 'Open Access'
       );
+      await loadDocumentCatalog();
       return;
     }
 
     state.token = data.access_token;
 
     const rememberCb = document.getElementById('login-remember-me');
-    if (!rememberCb || rememberCb.checked || localStorage.getItem('rag_access_token')) {
-      localStorage.setItem('rag_access_token', data.access_token);
+    if (!rememberCb || rememberCb.checked || safeStorageGet('rag_access_token')) {
+      safeStorageSet('rag_access_token', data.access_token);
     }
 
     activateOpenSession(
       data.user,
       personaKey,
-      isCloudShowcase() ? 'Live Web Demo' : 'Connected'
+      isCloudShowcase() ? 'Cloud Showcase' : 'Connected'
     );
 
     // Visually indicate tenant context switch in workspace
@@ -754,7 +873,7 @@ const MAX_CONSECUTIVE_POLL_ERRORS = 5;
 function startJobPolling(jobId) {
   if (!jobId) return;
 
-  // Clear any existing timer for this jobId
+  // Clear any existing timer/abort controller for this jobId
   if (state.pollingTimeouts[jobId]) {
     clearTimeout(state.pollingTimeouts[jobId]);
     delete state.pollingTimeouts[jobId];
@@ -762,6 +881,12 @@ function startJobPolling(jobId) {
   if (state.pollingIntervals[jobId]) {
     clearInterval(state.pollingIntervals[jobId]);
     delete state.pollingIntervals[jobId];
+  }
+  if (state.pollingAbortControllers[jobId]) {
+    try {
+      state.pollingAbortControllers[jobId].abort();
+    } catch (_err) {}
+    delete state.pollingAbortControllers[jobId];
   }
 
   const pollStartTime = Date.now();
@@ -772,6 +897,7 @@ function startJobPolling(jobId) {
     pollAttempts += 1;
     if (pollAttempts > MAX_POLL_ATTEMPTS) {
       delete state.pollingTimeouts[jobId];
+      delete state.pollingAbortControllers[jobId];
       if (state.uploadQueue[jobId]) {
         state.uploadQueue[jobId].status = 'FAILED';
         state.uploadQueue[jobId].error_message = 'Polling timeout: Ingestion exceeded wait window';
@@ -780,9 +906,13 @@ function startJobPolling(jobId) {
       return;
     }
 
+    const pollCtrl = new AbortController();
+    state.pollingAbortControllers[jobId] = pollCtrl;
+
     try {
       const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`, {
         headers: getAuthHeaders(),
+        signal: pollCtrl.signal,
       });
 
       // Automatic 429 Cooldown Recovery
@@ -865,6 +995,10 @@ function startJobPolling(jobId) {
 
       state.pollingTimeouts[jobId] = setTimeout(pollIteration, nextDelayMs);
     } catch (err) {
+      if (err && err.name === 'AbortError') {
+        delete state.pollingAbortControllers[jobId];
+        return;
+      }
       consecutiveErrors += 1;
       console.error('Job polling error:', err);
       if (consecutiveErrors >= MAX_CONSECUTIVE_POLL_ERRORS) {
@@ -886,6 +1020,15 @@ function startJobPolling(jobId) {
 
 async function handleFiles(files) {
   if (!files || !files.length) return;
+  if (state.capabilities && state.capabilities.upload_enabled === false) {
+    updateUploadProgressUI(
+      0,
+      'Static Showcase mode: PDF upload requires the local FastAPI backend.',
+      true,
+      false
+    );
+    return;
+  }
   const fileList = Array.from(files);
 
   if (!state.currentUser || !['ADMIN', 'MANAGER'].includes((state.currentUser.role || '').toUpperCase())) {
@@ -1033,86 +1176,161 @@ async function deleteDocument(fileHash) {
   }
 }
 
+async function loadStaticBenchmarkIndex() {
+  if (state.demoIndex && Array.isArray(state.demoIndex.documents)) {
+    return state.demoIndex;
+  }
+  try {
+    const res = await fetch('demo_benchmark_index.json', { cache: 'no-cache' });
+    if (!res.ok) return { documents: [], chunks: [] };
+    const data = await safeParseJson(res);
+    if (data && Array.isArray(data.documents)) {
+      state.demoIndex = {
+        version: data.version || '3.1.1',
+        documents: data.documents,
+        chunks: Array.isArray(data.chunks) ? data.chunks : [],
+      };
+      return state.demoIndex;
+    }
+  } catch (err) {
+    console.warn('Static benchmark index load error:', err);
+  }
+  return { documents: [], chunks: [] };
+}
+
+function isDocPermittedForUser(doc, user) {
+  const activeUser = user || resolveDemoPersonaUser('admin_default');
+  const orgId = activeUser.org_id || 'default_org';
+  const roleUpper = (activeUser.role || 'VIEWER').toUpperCase();
+  const vis = (doc.visibility || 'ORG').toUpperCase();
+  if (vis === 'PUBLIC') return true;
+  if (doc.org_id && doc.org_id !== orgId) return false;
+  if (vis === 'ORG') return true;
+  const allowed = Array.isArray(doc.allowed_roles)
+    ? doc.allowed_roles.map((r) => String(r).toUpperCase())
+    : [];
+  return allowed.includes(roleUpper);
+}
+
+function renderDocumentCards(docs, allowDelete = true) {
+  const docList = document.getElementById('doc-list');
+  const countEl = document.getElementById('accessible-docs-count');
+  if (!docList) return;
+
+  if (countEl) countEl.textContent = String(docs.length);
+
+  if (docs.length === 0) {
+    docList.innerHTML = '<p class="text-dim text-sm">No documents indexed for this tenant.</p>';
+    return;
+  }
+
+  const isAdmin =
+    allowDelete && state.currentUser && (state.currentUser.role || '').toUpperCase() === 'ADMIN';
+
+  docList.innerHTML = '';
+  docs.forEach((doc) => {
+    const card = document.createElement('div');
+    card.className = 'doc-card';
+
+    const pages =
+      doc.total_pages !== undefined
+        ? doc.total_pages
+        : doc.page_count !== undefined
+          ? doc.page_count
+          : '?';
+    const chunks =
+      doc.total_chunks !== undefined
+        ? doc.total_chunks
+        : doc.chunk_count !== undefined
+          ? doc.chunk_count
+          : 0;
+    const vis = (doc.visibility || 'ORG').toUpperCase();
+    const status = (doc.status || 'COMPLETED').toUpperCase();
+
+    const activeJob = Object.values(state.uploadQueue).find(
+      (j) => j.filename === doc.filename || (doc.file_hash && j.file_hash === doc.file_hash)
+    );
+
+    let statusBadgeHtml = '';
+    if (status === 'PROCESSING' || (activeJob && activeJob.status === 'PROCESSING')) {
+      const pCurr = (activeJob ? activeJob.processed_pages : doc.processed_pages) || 0;
+      const pTot = (activeJob ? activeJob.total_pages : pages) || pages;
+      statusBadgeHtml = `<span class="doc-status-badge doc-status-processing">Indexing · p.${escapeHtml(pCurr)}/${escapeHtml(pTot)}</span>`;
+    } else if (status === 'PENDING' || (activeJob && activeJob.status === 'PENDING')) {
+      const qPos = activeJob && activeJob.queue_position ? ` #${activeJob.queue_position}` : '';
+      statusBadgeHtml = `<span class="doc-status-badge doc-status-queued">Queued${escapeHtml(qPos)}</span>`;
+    }
+
+    const infoDiv = document.createElement('div');
+    infoDiv.className = 'doc-info';
+    infoDiv.innerHTML = `
+      <span class="doc-filename" title="${escapeHtml(doc.filename)}">${escapeHtml(doc.filename)}</span>
+      <div class="doc-meta">
+        <span class="doc-meta-chip">${escapeHtml(pages)}p</span>
+        <span class="doc-meta-chip">${escapeHtml(chunks)} chunks</span>
+        <span class="doc-meta-chip">${escapeHtml(vis)}</span>
+        ${statusBadgeHtml}
+      </div>
+    `;
+    card.appendChild(infoDiv);
+
+    if (isAdmin && doc.file_hash) {
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'doc-delete-btn';
+      delBtn.title = 'Delete document';
+      delBtn.setAttribute('aria-label', `Delete ${doc.filename}`);
+      delBtn.innerHTML = SVG_ICONS.trash;
+      delBtn.addEventListener('click', () => deleteDocument(doc.file_hash));
+      card.appendChild(delBtn);
+    }
+
+    docList.appendChild(card);
+  });
+}
+
 async function loadDocumentCatalog() {
   const docList = document.getElementById('doc-list');
+  const countEl = document.getElementById('accessible-docs-count');
   if (!docList) return;
+
+  if (state.capabilities && state.capabilities.mode === 'static_showcase') {
+    const bundle = await loadStaticBenchmarkIndex();
+    const permittedDocs = bundle.documents.filter((d) => isDocPermittedForUser(d, state.currentUser));
+    renderDocumentCards(permittedDocs, false);
+    return;
+  }
 
   try {
     const res = await fetch('/api/documents', {
       headers: getAuthHeaders(),
     });
-    const countEl = document.getElementById('accessible-docs-count');
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.status === 404 || (!res.ok && !contentType.includes('application/json'))) {
+      const bundle = await loadStaticBenchmarkIndex();
+      if (bundle.documents.length > 0) {
+        const permittedDocs = bundle.documents.filter((d) => isDocPermittedForUser(d, state.currentUser));
+        renderDocumentCards(permittedDocs, false);
+        return;
+      }
+    }
     if (!res.ok) {
       if (countEl) countEl.textContent = '0';
       docList.innerHTML = '<p class="text-dim text-sm">Unable to load document catalog.</p>';
       return;
     }
 
-    const data = await res.json();
+    const data = await safeParseJson(res);
     const docs = Array.isArray(data.documents) ? data.documents : [];
-    if (countEl) countEl.textContent = docs.length;
-
-    if (docs.length === 0) {
-      docList.innerHTML = '<p class="text-dim text-sm">No documents indexed for this tenant.</p>';
-      return;
-    }
-
-    const isAdmin =
-      state.currentUser && (state.currentUser.role || '').toUpperCase() === 'ADMIN';
-
-    docList.innerHTML = '';
-    docs.forEach((doc) => {
-      const card = document.createElement('div');
-      card.className = 'doc-card';
-
-      const pages = doc.total_pages !== undefined ? doc.total_pages : '?';
-      const chunks = doc.total_chunks !== undefined ? doc.total_chunks : 0;
-      const vis = (doc.visibility || 'ORG').toUpperCase();
-      const status = (doc.status || 'COMPLETED').toUpperCase();
-
-      // Check if document is currently being indexed or queued in frontend queue
-      const activeJob = Object.values(state.uploadQueue).find(
-        (j) => j.filename === doc.filename || (doc.file_hash && j.file_hash === doc.file_hash)
-      );
-
-      let statusBadgeHtml = '';
-      if (status === 'PROCESSING' || (activeJob && activeJob.status === 'PROCESSING')) {
-        const pCurr = (activeJob ? activeJob.processed_pages : doc.processed_pages) || 0;
-        const pTot = (activeJob ? activeJob.total_pages : doc.total_pages) || pages;
-        statusBadgeHtml = `<span class="doc-status-badge doc-status-processing">Indexing · p.${pCurr}/${pTot}</span>`;
-      } else if (status === 'PENDING' || (activeJob && activeJob.status === 'PENDING')) {
-        const qPos = activeJob && activeJob.queue_position ? ` #${activeJob.queue_position}` : '';
-        statusBadgeHtml = `<span class="doc-status-badge doc-status-queued">Queued${qPos}</span>`;
-      }
-
-      const infoDiv = document.createElement('div');
-      infoDiv.className = 'doc-info';
-      infoDiv.innerHTML = `
-        <span class="doc-filename" title="${escapeHtml(doc.filename)}">${escapeHtml(doc.filename)}</span>
-        <div class="doc-meta">
-          <span class="doc-meta-chip">${escapeHtml(pages)}p</span>
-          <span class="doc-meta-chip">${escapeHtml(chunks)} chunks</span>
-          <span class="doc-meta-chip">${escapeHtml(vis)}</span>
-          ${statusBadgeHtml}
-        </div>
-      `;
-      card.appendChild(infoDiv);
-
-      if (isAdmin && doc.file_hash) {
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'doc-delete-btn';
-        delBtn.title = 'Delete document';
-        delBtn.setAttribute('aria-label', `Delete ${doc.filename}`);
-        delBtn.innerHTML = SVG_ICONS.trash;
-        delBtn.addEventListener('click', () => deleteDocument(doc.file_hash));
-        card.appendChild(delBtn);
-      }
-
-      docList.appendChild(card);
-    });
+    renderDocumentCards(docs, Boolean(!state.capabilities || state.capabilities.upload_enabled !== false));
   } catch (err) {
     console.error('Document catalog load error:', err);
+    const bundle = await loadStaticBenchmarkIndex();
+    if (bundle.documents.length > 0) {
+      const permittedDocs = bundle.documents.filter((d) => isDocPermittedForUser(d, state.currentUser));
+      renderDocumentCards(permittedDocs, false);
+      return;
+    }
     docList.innerHTML = '<p class="text-dim text-sm">Catalog connection error.</p>';
   }
 }
@@ -1406,6 +1624,20 @@ function buildReasoningTraceAccordion(reasoningTrace, toolCalls) {
   return container;
 }
 
+function createProviderFallbackBadge(data) {
+  const isExtractive = data.provider_status === 'degraded_extractive';
+  const badge = document.createElement('div');
+  badge.className = 'provider-notice-badge';
+  const label = isExtractive
+    ? 'Extractive Grounded Synthesis (Primary LLM Unavailable)'
+    : 'Automatic Failover Active (Cloud Gemini Backup)';
+  badge.innerHTML = `
+    ${SVG_ICONS.alert}
+    <span>${escapeHtml(label)}</span>
+  `;
+  return badge;
+}
+
 function renderQueryResponse(data) {
   const chatHistory = document.getElementById('chat-history');
   if (!chatHistory) return;
@@ -1451,13 +1683,7 @@ function renderQueryResponse(data) {
     msgDiv.className = 'msg msg-ai';
 
     if (data.provider_fallback === true || data.provider_status === 'degraded_extractive') {
-      const fallbackBadge = document.createElement('div');
-      fallbackBadge.className = 'provider-notice-badge';
-      fallbackBadge.innerHTML = `
-        ${SVG_ICONS.alert}
-        <span>Extractive Grounded Synthesis (Local LM Studio Offline)</span>
-      `;
-      msgDiv.appendChild(fallbackBadge);
+      msgDiv.appendChild(createProviderFallbackBadge(data));
     }
 
     const contentWrapper = document.createElement('div');
@@ -1485,12 +1711,280 @@ function renderQueryResponse(data) {
   }
 }
 
+function createQueryErrorCard(message, queryBody) {
+  const errCard = document.createElement('div');
+  errCard.className = 'query-error-card';
+  const msgSpan = document.createElement('span');
+  msgSpan.textContent = message;
+  errCard.appendChild(msgSpan);
+
+  if (queryBody && queryBody.query) {
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'retry-query-btn';
+    retryBtn.textContent = 'Retry';
+    retryBtn.addEventListener('click', () => {
+      errCard.closest('.msg-ai')?.remove();
+      submitGroundedQuery(queryBody.query, { skipUserEcho: true });
+    });
+    errCard.appendChild(retryBtn);
+  }
+  return errCard;
+}
+
+const SHOWCASE_STOPWORDS = new Set([
+  'the', 'and', 'for', 'are', 'was', 'were', 'with', 'that', 'this', 'from',
+  'what', 'when', 'where', 'which', 'how', 'does', 'can', 'about', 'into', 'your',
+]);
+
+async function runStaticShowcaseQuery(queryBody, signal) {
+  const t0 = performance.now();
+  const bundle = await loadStaticBenchmarkIndex();
+  const activeUser = state.currentUser || resolveDemoPersonaUser('admin_default');
+  const accessibleDocs = bundle.documents.filter((d) => isDocPermittedForUser(d, activeUser));
+
+  if (accessibleDocs.length === 0) {
+    const out = {
+      answer: `I cannot answer this based on accessible documents for tenant '${activeUser.org_id}'.`,
+      citations: [],
+      abstained: true,
+      abstention_reason: 'RBAC_EMPTY_RETRIEVAL',
+      top_score: 0.0,
+      mode: 'bm25_showcase',
+      telemetry: {
+        total_latency_ms: performance.now() - t0,
+        search_latency_ms: performance.now() - t0,
+        embed_latency_ms: 0,
+        rerank_latency_ms: 0,
+        llm_latency_ms: 0,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        estimated_cost_usd: 0,
+      },
+      reasoning_trace: [
+        { step: 'retrieval', title: 'RBAC Tenant Filter', detail: `0 documents accessible for ${activeUser.org_id}.` },
+      ],
+    };
+    renderQueryResponse(out);
+    return out;
+  }
+
+  const permittedFiles = new Set(accessibleDocs.map((d) => d.filename));
+  const rawTerms = String(queryBody.query || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9.\-_ ]+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !SHOWCASE_STOPWORDS.has(w));
+  const terms = Array.from(new Set(rawTerms));
+
+  const scored = [];
+  if (terms.length > 0) {
+    const candidateChunks = bundle.chunks.filter((c) => permittedFiles.has(c.pdf));
+    for (const chunk of candidateChunks) {
+      const hay = `${chunk.contextual_header || ''} ${chunk.text || ''}`.toLowerCase();
+      let matchedWeight = 0;
+      for (const term of terms) {
+        if (hay.includes(term)) {
+          matchedWeight += term.length >= 5 ? 1.35 : 1.0;
+        }
+      }
+      if (matchedWeight > 0) {
+        const normScore = Math.min(0.98, matchedWeight / Math.max(terms.length * 1.15, 1));
+        scored.push({ chunk, score: normScore });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+  }
+
+  const searchMs = performance.now() - t0;
+  const topHits = scored.slice(0, 4);
+  const topScore = topHits.length > 0 ? topHits[0].score : 0.0;
+
+  if (topHits.length === 0 || topScore < 0.2) {
+    const out = {
+      answer: 'I cannot answer this based on the provided documents. No matching showcase excerpts met threshold.',
+      citations: [],
+      abstained: true,
+      abstention_reason: 'LOW_CONFIDENCE',
+      top_score: Number(topScore.toFixed(3)),
+      mode: 'bm25_showcase',
+      telemetry: {
+        total_latency_ms: performance.now() - t0,
+        search_latency_ms: searchMs,
+        embed_latency_ms: 0,
+        rerank_latency_ms: 0,
+        llm_latency_ms: 0,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        estimated_cost_usd: 0,
+      },
+      reasoning_trace: [
+        { step: 'crag', title: 'Static Showcase Abstention Gate', detail: `Top score ${topScore.toFixed(3)} below threshold 0.200.` },
+      ],
+    };
+    renderQueryResponse(out);
+    return out;
+  }
+
+  const citations = topHits.map(({ chunk, score }) => ({
+    pdf: chunk.pdf,
+    page: chunk.page,
+    page_end: chunk.page_end,
+    parent_id: chunk.parent_id,
+    score: Number(score.toFixed(3)),
+    snippet: String(chunk.text || '').slice(0, 240),
+    contextual_header: chunk.contextual_header || `[Document: ${chunk.pdf} | Page: ${chunk.page}]`,
+  }));
+
+  const contextBlocks = topHits.map(
+    ({ chunk }) => `--- ${chunk.contextual_header || chunk.pdf} ---\n${chunk.parent_text || chunk.text}`
+  );
+  const extractiveLines = topHits.slice(0, 3).map(
+    ({ chunk }) => `**From ${chunk.pdf} (p.${chunk.page}):**\n> ${String(chunk.text || '').slice(0, 320)}`
+  );
+  let answer = extractiveLines.join('\n\n');
+  let providerStatus = 'live';
+  let providerFallback = false;
+  let llmMs = 0;
+
+  const geminiKey = (queryBody.api_key || state.geminiApiKey || '').trim();
+  if (state.provider === 'gemini' && geminiKey) {
+    const tLlm = performance.now();
+    try {
+      const prompt =
+        'You are a precise enterprise RAG assistant. Answer using ONLY these excerpts:\n\n' +
+        contextBlocks.join('\n\n') +
+        `\n\nQuestion: ${queryBody.query}\nAnswer concisely with inline document references.`;
+      const gRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+          signal,
+        }
+      );
+      if (!gRes.ok) throw new Error(`Gemini HTTP ${gRes.status}`);
+      const gJson = await safeParseJson(gRes);
+      const gemText =
+        gJson &&
+        gJson.candidates &&
+        gJson.candidates[0] &&
+        gJson.candidates[0].content &&
+        gJson.candidates[0].content.parts &&
+        gJson.candidates[0].content.parts[0] &&
+        gJson.candidates[0].content.parts[0].text;
+      if (gemText && gemText.trim()) {
+        answer = gemText.trim();
+        llmMs = performance.now() - tLlm;
+      } else {
+        throw new Error('Empty Gemini response payload');
+      }
+    } catch (gemErr) {
+      if (gemErr && gemErr.name === 'AbortError') throw gemErr;
+      llmMs = performance.now() - tLlm;
+      providerStatus = 'degraded_extractive';
+      providerFallback = true;
+    }
+  } else {
+    providerStatus = 'degraded_extractive';
+    providerFallback = true;
+  }
+
+  const totalMs = performance.now() - t0;
+  const out = {
+    answer,
+    citations,
+    abstained: false,
+    abstention_reason: null,
+    mode: 'bm25_showcase',
+    top_score: Number(topScore.toFixed(3)),
+    provider_status: providerStatus,
+    provider_fallback: providerFallback,
+    telemetry: {
+      total_latency_ms: totalMs,
+      search_latency_ms: searchMs,
+      embed_latency_ms: 0,
+      rerank_latency_ms: 0,
+      llm_latency_ms: llmMs,
+      prompt_tokens: Math.ceil(contextBlocks.join(' ').length / 4),
+      completion_tokens: Math.ceil(answer.length / 4),
+      estimated_cost_usd: 0,
+    },
+    reasoning_trace: [
+      { step: 'retrieval', title: 'Client-Side Showcase Index', detail: `Matched ${topHits.length} blocks across ${accessibleDocs.length} benchmark PDFs.` },
+      { step: 'synthesis', title: 'Showcase Synthesis', detail: `Completed via ${providerStatus}.` },
+    ],
+  };
+  renderQueryResponse(out);
+  return out;
+}
+
+async function executeSyncQueryFallback(queryBody, signal) {
+  const res = await fetch('/api/query', {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(queryBody),
+    signal,
+  });
+
+  if (isStrictAuthFailure(res)) {
+    setConnectionStatus(false, 'Auth Error');
+    const overlay = document.getElementById('login-gate-overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    throw new Error('Authentication required (HTTP 401).');
+  }
+
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (res.status === 404 || (!res.ok && !contentType.includes('application/json'))) {
+    // Edge proxy returned static 404 HTML/JSON for /api/query -> seamlessly serve static showcase index
+    state.capabilities.mode = 'static_showcase';
+    state.capabilities.stream_enabled = false;
+    state.capabilities.upload_enabled = false;
+    applyCapabilitiesUI();
+    return runStaticShowcaseQuery(queryBody, signal);
+  }
+
+  if (!res.ok) {
+    const errData = await safeParseJson(res);
+    throw new Error(formatHttpError(res, errData, 'Query request failed'));
+  }
+
+  const data = await safeParseJson(res);
+  renderQueryResponse(data);
+  return data;
+}
+
 async function streamQueryResponse(queryBody, options = {}) {
   const chatHistory = document.getElementById('chat-history');
   if (!chatHistory) return null;
 
+  abortActiveQuery();
+  const controller = new AbortController();
+  state.activeQueryAbortController = controller;
+
   const emptyState = chatHistory.querySelector('.empty-state');
   if (emptyState) emptyState.remove();
+
+  if (state.capabilities && state.capabilities.mode === 'static_showcase') {
+    try {
+      return await runStaticShowcaseQuery(queryBody, controller.signal);
+    } finally {
+      if (state.activeQueryAbortController === controller) {
+        state.activeQueryAbortController = null;
+      }
+    }
+  }
+
+  if (state.capabilities && state.capabilities.stream_enabled === false) {
+    try {
+      return await executeSyncQueryFallback(queryBody, controller.signal);
+    } finally {
+      if (state.activeQueryAbortController === controller) {
+        state.activeQueryAbortController = null;
+      }
+    }
+  }
 
   // Create active AI message container
   const msgDiv = document.createElement('div');
@@ -1515,29 +2009,74 @@ async function streamQueryResponse(queryBody, options = {}) {
       method: 'POST',
       headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(queryBody),
+      signal: controller.signal,
     });
 
-    // 404 Recovery: if session expired or not found, re-create session and retry once
-    if (res.status === 404 && typeof ChatSessionController !== 'undefined' && ChatSessionController.activeSessionId) {
-      await ChatSessionController.createNewSession();
-      if (ChatSessionController.activeSessionId) {
-        queryBody.session_id = ChatSessionController.activeSessionId;
-        res = await fetch('/api/query/stream', {
-          method: 'POST',
-          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify(queryBody),
-        });
+    // Strict 401 gate (only when auth_enabled === true)
+    if (isStrictAuthFailure(res)) {
+      msgDiv.remove();
+      setConnectionStatus(false, 'Auth Error');
+      const overlay = document.getElementById('login-gate-overlay');
+      if (overlay) overlay.classList.remove('hidden');
+      throw new Error('Authentication required (HTTP 401).');
+    }
+
+    // Disambiguate session 404 vs missing /api/query/stream endpoint 404/405/501
+    if (res.status === 404) {
+      const errData404 = await safeParseJson(res);
+      const detailStr = typeof errData404.detail === 'string' ? errData404.detail.toLowerCase() : '';
+      if (
+        detailStr.includes('session') &&
+        typeof ChatSessionController !== 'undefined' &&
+        ChatSessionController.activeSessionId
+      ) {
+        ChatSessionController.activeSessionId = null;
+        safeStorageRemove('rag_active_session_id');
+        await ChatSessionController.createNewSession();
+        if (ChatSessionController.activeSessionId) {
+          queryBody.session_id = ChatSessionController.activeSessionId;
+          res = await fetch('/api/query/stream', {
+            method: 'POST',
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(queryBody),
+            signal: controller.signal,
+          });
+        } else {
+          delete queryBody.session_id;
+          msgDiv.remove();
+          return await executeSyncQueryFallback(queryBody, controller.signal);
+        }
+      } else {
+        msgDiv.remove();
+        return await executeSyncQueryFallback(queryBody, controller.signal);
       }
     }
 
+    if (res.status === 405 || res.status === 501) {
+      msgDiv.remove();
+      return await executeSyncQueryFallback(queryBody, controller.signal);
+    }
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && contentType.includes('application/json') && !contentType.includes('text/event-stream')) {
+      const jsonData = await safeParseJson(res);
+      msgDiv.remove();
+      renderQueryResponse(jsonData);
+      return jsonData;
+    }
+
     if (!res.ok) {
-      let errData = {};
-      try { errData = await res.json(); } catch (_) {}
+      const errData = await safeParseJson(res);
+      if (res.status === 404) {
+        msgDiv.remove();
+        return await executeSyncQueryFallback(queryBody, controller.signal);
+      }
       throw new Error(formatHttpError(res, errData, 'Streaming query request failed'));
     }
 
     if (!res.body) {
-      throw new Error('ReadableStream not supported by browser or response.');
+      msgDiv.remove();
+      return await executeSyncQueryFallback(queryBody, controller.signal);
     }
 
     const reader = res.body.getReader();
@@ -1584,12 +2123,15 @@ async function streamQueryResponse(queryBody, options = {}) {
       if (trimmed.startsWith('data: ')) {
         try {
           const event = JSON.parse(trimmed.slice(6));
+          if (event.error) throw new Error(event.error);
           if (event.done) finalData = event;
           else if (event.token) {
             accumulatedText += event.token;
             contentWrapper.innerHTML = formatMarkdownToHtml(accumulatedText);
           }
-        } catch (_) {}
+        } catch (tailErr) {
+          if (tailErr && !String(tailErr.message || '').includes('JSON')) throw tailErr;
+        }
       }
     }
 
@@ -1597,7 +2139,6 @@ async function streamQueryResponse(queryBody, options = {}) {
     msgDiv.classList.remove('streaming-active');
 
     if (finalData) {
-      // If server responded with abstention
       if (finalData.abstained === true) {
         msgDiv.remove();
         renderQueryResponse(finalData);
@@ -1608,13 +2149,7 @@ async function streamQueryResponse(queryBody, options = {}) {
       contentWrapper.innerHTML = formatMarkdownToHtml(answerText);
 
       if (finalData.provider_fallback === true || finalData.provider_status === 'degraded_extractive') {
-        const fallbackBadge = document.createElement('div');
-        fallbackBadge.className = 'provider-notice-badge';
-        fallbackBadge.innerHTML = `
-          ${SVG_ICONS.alert}
-          <span>Extractive Grounded Synthesis (Local LM Studio Offline)</span>
-        `;
-        msgDiv.insertBefore(fallbackBadge, contentWrapper);
+        msgDiv.insertBefore(createProviderFallbackBadge(finalData), contentWrapper);
       }
 
       if (Array.isArray(finalData.citations) && finalData.citations.length > 0) {
@@ -1635,25 +2170,65 @@ async function streamQueryResponse(queryBody, options = {}) {
 
       chatHistory.scrollTop = chatHistory.scrollHeight;
       return finalData;
-    } else {
+    } else if (accumulatedText.trim()) {
       contentWrapper.innerHTML = formatMarkdownToHtml(accumulatedText);
+      const partialBanner = document.createElement('div');
+      partialBanner.className = 'partial-stream-banner';
+      partialBanner.innerHTML = '<span>Stream interrupted before completion telemetry arrived.</span>';
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'retry-query-btn';
+      retryBtn.textContent = 'Retry';
+      retryBtn.addEventListener('click', () => {
+        msgDiv.remove();
+        submitGroundedQuery(queryBody.query, { skipUserEcho: true });
+      });
+      partialBanner.appendChild(retryBtn);
+      msgDiv.appendChild(partialBanner);
       chatHistory.scrollTop = chatHistory.scrollHeight;
-      return { answer: accumulatedText };
+      return { answer: accumulatedText, partial: true };
+    } else {
+      msgDiv.remove();
+      return await executeSyncQueryFallback(queryBody, controller.signal);
     }
   } catch (err) {
     cursorSpan.remove();
     msgDiv.classList.remove('streaming-active');
+    if (err && err.name === 'AbortError') {
+      if (!accumulatedText.trim()) {
+        msgDiv.remove();
+      } else {
+        const cancelNote = document.createElement('div');
+        cancelNote.className = 'partial-stream-banner';
+        cancelNote.textContent = 'Generation stopped (cancelled by newer action).';
+        msgDiv.appendChild(cancelNote);
+      }
+      return null;
+    }
     console.error('SSE streaming error:', err);
-    contentWrapper.innerHTML = `<span class="text-error">Error: ${escapeHtml(err.message || 'Streaming failed')}</span>`;
+    contentWrapper.innerHTML = '';
+    contentWrapper.appendChild(
+      createQueryErrorCard(err.message || 'Streaming request failed.', queryBody)
+    );
     chatHistory.scrollTop = chatHistory.scrollHeight;
     throw err;
+  } finally {
+    if (state.activeQueryAbortController === controller) {
+      state.activeQueryAbortController = null;
+    }
   }
 }
 
 const ChatSessionController = {
-  activeSessionId: localStorage.getItem('rag_active_session_id') || null,
+  activeSessionId: safeStorageGet('rag_active_session_id', null),
   sessionTitle: 'Investigation Session',
   turnCount: 0,
+
+  canUseSessions() {
+    if (!state.capabilities || state.capabilities.sessions_enabled === false) return false;
+    if (state.capabilities.auth_enabled && !state.token) return false;
+    return true;
+  },
 
   init() {
     this.wireListeners();
@@ -1667,18 +2242,21 @@ const ChatSessionController = {
 
     if (newSessionNavBtn) {
       newSessionNavBtn.addEventListener('click', () => {
+        abortActiveQuery();
         this.createNewSession();
       });
     }
 
     if (workspaceNewSessionBtn) {
       workspaceNewSessionBtn.addEventListener('click', () => {
+        abortActiveQuery();
         this.createNewSession();
       });
     }
 
     if (clearChatBtn) {
       clearChatBtn.addEventListener('click', () => {
+        abortActiveQuery();
         this.resetChatHistoryUI();
         this.turnCount = 0;
         this.updateHeaderUI();
@@ -1712,11 +2290,13 @@ const ChatSessionController = {
   },
 
   async syncSession() {
-    if (!state.token) return;
+    if (!this.canUseSessions()) return;
 
     if (this.activeSessionId) {
       const loaded = await this.loadSession(this.activeSessionId);
       if (loaded) return;
+      this.activeSessionId = null;
+      safeStorageRemove('rag_active_session_id');
     }
 
     try {
@@ -1729,8 +2309,8 @@ const ChatSessionController = {
         if (sessions.length > 0) {
           const first = sessions[0];
           this.sessionTitle = first.title || 'Investigation Session';
-          await this.loadSession(first.id);
-          return;
+          const ok = await this.loadSession(first.id);
+          if (ok) return;
         }
       }
     } catch (err) {
@@ -1741,7 +2321,11 @@ const ChatSessionController = {
   },
 
   async createNewSession(customTitle = 'Investigation Session') {
-    if (!state.token) return;
+    if (!this.canUseSessions()) {
+      this.clearSession();
+      this.resetChatHistoryUI();
+      return;
+    }
 
     try {
       const res = await fetch('/api/chat/sessions', {
@@ -1755,7 +2339,7 @@ const ChatSessionController = {
         this.activeSessionId = data.id;
         this.sessionTitle = data.title || customTitle;
         this.turnCount = 0;
-        localStorage.setItem('rag_active_session_id', data.id);
+        safeStorageSet('rag_active_session_id', data.id);
         this.resetChatHistoryUI();
         this.updateHeaderUI();
       }
@@ -1765,7 +2349,7 @@ const ChatSessionController = {
   },
 
   async loadSession(sessionId) {
-    if (!state.token || !sessionId) return false;
+    if (!this.canUseSessions() || !sessionId) return false;
 
     try {
       const res = await fetch(`/api/chat/sessions/${encodeURIComponent(sessionId)}/messages`, {
@@ -1773,6 +2357,13 @@ const ChatSessionController = {
       });
 
       if (!res.ok) {
+        if (res.status === 404 || res.status === 403) {
+          if (this.activeSessionId === sessionId) {
+            this.activeSessionId = null;
+            safeStorageRemove('rag_active_session_id');
+            this.updateHeaderUI();
+          }
+        }
         return false;
       }
 
@@ -1780,7 +2371,7 @@ const ChatSessionController = {
       const messages = Array.isArray(raw) ? raw : (Array.isArray(raw.messages) ? raw.messages : []);
       if (Array.isArray(messages)) {
         this.activeSessionId = sessionId;
-        localStorage.setItem('rag_active_session_id', sessionId);
+        safeStorageSet('rag_active_session_id', sessionId);
         this.renderHistory(messages);
         this.updateHeaderUI();
         return true;
@@ -1852,7 +2443,7 @@ const ChatSessionController = {
   onQueryCompleted(data) {
     if (data && data.session_id) {
       this.activeSessionId = data.session_id;
-      localStorage.setItem('rag_active_session_id', data.session_id);
+      safeStorageSet('rag_active_session_id', data.session_id);
     }
     this.turnCount += 1;
     this.updateHeaderUI();
@@ -1869,7 +2460,7 @@ const ChatSessionController = {
     this.activeSessionId = null;
     this.turnCount = 0;
     this.sessionTitle = 'Investigation Session';
-    localStorage.removeItem('rag_active_session_id');
+    safeStorageRemove('rag_active_session_id');
     this.updateHeaderUI();
   },
 };
@@ -1884,7 +2475,25 @@ function setMetricText(metricKey, value) {
   }
 }
 
+function showMetricsBanner(message) {
+  const banner = document.getElementById('metrics-status-banner');
+  const textEl = document.getElementById('metrics-status-text');
+  if (!banner || !textEl) return;
+  if (message) {
+    textEl.textContent = message;
+    banner.classList.remove('hidden');
+  } else {
+    textEl.textContent = '';
+    banner.classList.add('hidden');
+  }
+}
+
 async function loadMetrics() {
+  if (state.capabilities && !state.capabilities.metrics_enabled) {
+    showMetricsBanner('Observability metrics are unavailable in Cloud Showcase static mode.');
+    return;
+  }
+
   try {
     const orgParam =
       state.currentUser && state.currentUser.org_id
@@ -1893,9 +2502,13 @@ async function loadMetrics() {
     const res = await fetch(`/api/metrics${orgParam}`, {
       headers: getAuthHeaders(),
     });
-    if (!res.ok) return;
+    if (!res.ok) {
+      showMetricsBanner(`Observability metrics unavailable (HTTP ${res.status}).`);
+      return;
+    }
 
     const data = await safeParseJson(res);
+    showMetricsBanner(null);
     const latencies = data.latencies || {};
     const stages = ['total', 'embed', 'search', 'rerank', 'llm'];
 
@@ -1926,6 +2539,7 @@ async function loadMetrics() {
     setMetricText('abstention_rate', `${ratePct}%`);
   } catch (err) {
     console.error('Failed to fetch observability metrics:', err);
+    showMetricsBanner('Network error while fetching observability metrics.');
   }
 }
 
@@ -1933,30 +2547,33 @@ async function loadMetrics() {
 // 8. INITIALIZATION & DOM EVENT WIRING
 // ---------------------------------------------------------------------------
 function isCloudShowcase() {
-  return (
-    window.location.hostname.includes('vercel.app') ||
-    window.location.hostname.includes('now.sh') ||
-    window.location.search.includes('showcase=true')
-  );
+  return Boolean(state.capabilities && state.capabilities.mode === 'static_showcase');
 }
 
-function detectCloudShowcase() {
-  if (isCloudShowcase()) {
-    document.body.classList.add('is-cloud-showcase');
+function applyCapabilitiesUI() {
+  const staticMode = isCloudShowcase();
+  document.body.classList.toggle('is-cloud-showcase', staticMode);
 
-    const badge = document.getElementById('showcase-badge');
-    if (badge) badge.style.display = 'inline-flex';
+  const badge = document.getElementById('showcase-badge');
+  if (badge) badge.style.display = staticMode ? 'inline-flex' : 'none';
 
-    const banner = document.getElementById('cloud-demo-banner');
-    if (banner) banner.style.display = 'flex';
+  const banner = document.getElementById('cloud-demo-banner');
+  if (banner) banner.style.display = staticMode ? 'flex' : 'none';
 
-    const title = document.querySelector('.brand-title-row h1');
-    if (title) title.textContent = 'Prism-RAG Cloud Showcase';
+  const title = document.querySelector('.brand-title-row h1');
+  if (title) {
+    title.textContent = staticMode ? 'Prism-RAG Cloud Showcase' : 'Prism-RAG Enterprise Studio';
+  }
 
-    const statusLabel = document.querySelector('.connection-indicator .status-label');
-    if (statusLabel) statusLabel.textContent = 'Live Web Demo';
+  const streamPill = document.getElementById('streaming-indicator');
+  if (streamPill) {
+    const label = streamPill.querySelector('.stream-label');
+    if (label) {
+      label.textContent = staticMode ? 'Client Showcase Active' : 'SSE Stream Active';
+    }
+  }
 
-    // Default provider to Gemini for cloud demo
+  if (staticMode) {
     state.provider = 'gemini';
     document.querySelectorAll('#provider-selector .toggle-btn[data-provider]').forEach((b) => {
       b.classList.toggle('active', b.dataset.provider === 'gemini');
@@ -1964,10 +2581,112 @@ function detectCloudShowcase() {
     const modelBadge = document.getElementById('active-model-badge');
     if (modelBadge) modelBadge.textContent = 'gemini-2.5-flash';
   }
+
+  if (state.currentUser) {
+    applyRolePermissions(state.currentUser);
+  }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  detectCloudShowcase();
+function detectCloudShowcase() {
+  applyCapabilitiesUI();
+}
+
+async function probeBackendCapabilities() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch('/api/capabilities', {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && contentType.includes('application/json')) {
+      const caps = await safeParseJson(res);
+      if (caps && typeof caps.mode === 'string') {
+        state.capabilities = {
+          mode: caps.mode,
+          auth_enabled: Boolean(caps.auth_enabled),
+          upload_enabled: caps.upload_enabled !== false,
+          stream_enabled: caps.stream_enabled !== false,
+          sessions_enabled: caps.sessions_enabled !== false,
+          metrics_enabled: caps.metrics_enabled !== false,
+          team_enabled: caps.team_enabled !== false,
+          storage_config_enabled: caps.storage_config_enabled !== false,
+        };
+        state.capabilitiesLoaded = true;
+        return state.capabilities;
+      }
+    }
+  } catch (err) {
+    console.warn('Capability probe fallback to static showcase:', err);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  // Fallback on 404 / non-JSON / timeout -> deterministic static showcase mode
+  state.capabilities = {
+    mode: 'static_showcase',
+    auth_enabled: false,
+    upload_enabled: false,
+    stream_enabled: false,
+    sessions_enabled: false,
+    metrics_enabled: false,
+    team_enabled: false,
+    storage_config_enabled: false,
+  };
+  state.capabilitiesLoaded = true;
+  return state.capabilities;
+}
+
+async function submitGroundedQuery(rawText, options = {}) {
+  const text = String(rawText || '').trim();
+  const queryInput = document.getElementById('query-input');
+  const sendBtn = document.getElementById('send-btn');
+  const metricsDrawer = document.getElementById('metrics-drawer');
+  if (!text) return;
+
+  if (state.isSubmittingQuery) {
+    abortActiveQuery();
+  }
+
+  const submissionSeq = (state.querySeq = (state.querySeq || 0) + 1);
+  state.isSubmittingQuery = true;
+  if (sendBtn) sendBtn.disabled = true;
+  if (!options.skipUserEcho) {
+    appendUserMessage(text);
+  }
+
+  try {
+    const queryBody = {
+      query: text,
+      mode: state.mode,
+      provider: state.provider,
+    };
+    if (state.geminiApiKey && state.geminiApiKey.trim()) {
+      queryBody.api_key = state.geminiApiKey.trim();
+    }
+    if (ChatSessionController.activeSessionId && ChatSessionController.canUseSessions()) {
+      queryBody.session_id = ChatSessionController.activeSessionId;
+    }
+
+    await streamQueryResponse(queryBody);
+    if (metricsDrawer && !metricsDrawer.classList.contains('hidden')) {
+      await loadMetrics();
+    }
+  } catch (err) {
+    if (!err || err.name !== 'AbortError') {
+      console.error('Query execution error:', err);
+    }
+  } finally {
+    if (state.querySeq === submissionSeq) {
+      state.isSubmittingQuery = false;
+      if (sendBtn) sendBtn.disabled = false;
+      if (queryInput) queryInput.focus();
+    }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
   const dropZone = document.getElementById('drop-zone');
   const fileInput = document.getElementById('file-input');
   const modeBtns = document.querySelectorAll('#mode-selector .pill-btn[data-mode]');
@@ -2071,33 +2790,24 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!text) return;
 
       queryInput.value = '';
-      sendBtn.disabled = true;
+      await submitGroundedQuery(text);
+    });
+  }
 
-      appendUserMessage(text);
-
-      try {
-        const queryBody = {
-          query: text,
-          mode: state.mode,
-          provider: state.provider,
-        };
-        if (state.geminiApiKey && state.geminiApiKey.trim()) {
-          queryBody.api_key = state.geminiApiKey.trim();
+  // Upload status card dismiss control
+  const uploadDismissBtn = document.getElementById('upload-dismiss-btn');
+  if (uploadDismissBtn) {
+    uploadDismissBtn.addEventListener('click', () => {
+      const statusCard = document.getElementById('upload-status-card');
+      if (statusCard) statusCard.classList.add('hidden');
+      const queueList = document.getElementById('upload-queue-list');
+      if (queueList) queueList.innerHTML = '';
+      Object.keys(state.uploadQueue).forEach((k) => {
+        const st = (state.uploadQueue[k].status || '').toUpperCase();
+        if (st === 'COMPLETED' || st === 'FAILED') {
+          delete state.uploadQueue[k];
         }
-        if (ChatSessionController.activeSessionId) {
-          queryBody.session_id = ChatSessionController.activeSessionId;
-        }
-
-        await streamQueryResponse(queryBody);
-        if (metricsDrawer && !metricsDrawer.classList.contains('hidden')) {
-          await loadMetrics();
-        }
-      } catch (err) {
-        console.error('Query execution error:', err);
-      } finally {
-        sendBtn.disabled = false;
-        queryInput.focus();
-      }
+      });
     });
   }
 
@@ -2141,9 +2851,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const key = geminiInput.value.trim();
       state.geminiApiKey = key;
       if (key) {
-        localStorage.setItem('rag_gemini_api_key', key);
+        safeStorageSet('rag_gemini_api_key', key);
       } else {
-        localStorage.removeItem('rag_gemini_api_key');
+        safeStorageRemove('rag_gemini_api_key');
       }
       updateGeminiKeyStatusUI();
       await checkLlmStatus();
@@ -2151,7 +2861,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   updateGeminiKeyStatusUI();
-  checkLlmStatus();
 
   // 8. Observability Metrics Drawer
   if (toggleMetricsBtn && metricsDrawer) {
@@ -2257,6 +2966,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (testStorageBtn) {
     testStorageBtn.addEventListener('click', async () => {
+      if (state.capabilities && !state.capabilities.storage_config_enabled) {
+        if (storageTestStatus) {
+          storageTestStatus.textContent = 'Storage configuration requires full-stack local backend.';
+          storageTestStatus.className = 'storage-test-status error';
+          storageTestStatus.classList.remove('hidden');
+        }
+        return;
+      }
       if (storageTestStatus) {
         storageTestStatus.textContent = 'Testing connection endpoints...';
         storageTestStatus.className = 'storage-test-status';
@@ -2293,6 +3010,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (saveStorageBtn) {
     saveStorageBtn.addEventListener('click', async () => {
+      if (state.capabilities && !state.capabilities.storage_config_enabled) {
+        if (storageTestStatus) {
+          storageTestStatus.textContent = 'Storage configuration requires full-stack local backend.';
+          storageTestStatus.className = 'storage-test-status error';
+          storageTestStatus.classList.remove('hidden');
+        }
+        return;
+      }
       if (storageTestStatus) {
         storageTestStatus.textContent = 'Saving storage configuration...';
         storageTestStatus.className = 'storage-test-status';
@@ -2328,16 +3053,29 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Sign Out Button
+  // Sign Out / Session Reset Button
   if (signOutBtn) {
-    signOutBtn.addEventListener('click', () => {
-      localStorage.removeItem('rag_access_token');
+    signOutBtn.addEventListener('click', async () => {
+      abortActiveQuery();
+      safeStorageRemove('rag_access_token');
       state.token = null;
-      state.currentUser = null;
       clearAllPollingIntervals();
       ChatSessionController.clearSession();
       if (profileDrawer) profileDrawer.classList.add('hidden');
 
+      // When auth is disabled or in static showcase, never lock behind login gate
+      if (!state.capabilities || state.capabilities.auth_enabled !== true) {
+        const label = isCloudShowcase() ? 'Cloud Showcase' : 'Open Access';
+        activateOpenSession(resolveDemoPersonaUser('admin_default'), 'admin_default', label);
+        ChatSessionController.resetChatHistoryUI();
+        await loadDocumentCatalog();
+        if (ChatSessionController.canUseSessions()) {
+          await ChatSessionController.syncSession();
+        }
+        return;
+      }
+
+      state.currentUser = null;
       setConnectionStatus(false, 'Signed Out');
       const badge = document.getElementById('active-user-badge');
       if (badge) {
@@ -2403,7 +3141,15 @@ document.addEventListener('DOMContentLoaded', () => {
     },
 
     async checkStoredSession() {
-      const savedToken = localStorage.getItem('rag_access_token');
+      if (isCloudShowcase()) {
+        safeStorageRemove('rag_access_token');
+        state.token = null;
+        activateOpenSession(resolveDemoPersonaUser('admin_default'), 'admin_default', 'Cloud Showcase');
+        await loadDocumentCatalog();
+        return;
+      }
+
+      const savedToken = safeStorageGet('rag_access_token', null);
       const headers = savedToken ? { 'Authorization': `Bearer ${savedToken}` } : {};
 
       try {
@@ -2415,21 +3161,19 @@ document.addEventListener('DOMContentLoaded', () => {
             activateOpenSession(
               user,
               null,
-              isCloudShowcase() ? 'Live Web Demo' : 'Connected'
+              state.capabilities.auth_enabled ? 'Connected' : 'Open Access'
             );
             await loadDocumentCatalog();
             await ChatSessionController.syncSession();
+            await checkLlmStatus();
             return;
           }
         }
 
-        if (res.status === 401) {
-          localStorage.removeItem('rag_access_token');
+        if (isStrictAuthFailure(res)) {
+          safeStorageRemove('rag_access_token');
           state.token = null;
-          if (isCloudShowcase()) {
-            await loginPersona('admin_default');
-            return;
-          }
+          setConnectionStatus(false, 'Auth Error');
           this.show();
           return;
         }
@@ -2437,14 +3181,17 @@ document.addEventListener('DOMContentLoaded', () => {
         console.warn('Open-access session check fallback:', err);
       }
 
-      // Static showcase or unreachable auth backend fallback: never block with Login Gate
-      localStorage.removeItem('rag_access_token');
+      // Open-access / fallback mode: never block with Login Gate unless strict 401
+      safeStorageRemove('rag_access_token');
       state.token = null;
       activateOpenSession(
         resolveDemoPersonaUser('admin_default'),
         'admin_default',
-        isCloudShowcase() ? 'Live Web Demo' : 'Open Access'
+        state.capabilities.auth_enabled ? 'Connected' : 'Open Access'
       );
+      await loadDocumentCatalog();
+      await ChatSessionController.syncSession();
+      await checkLlmStatus();
     },
 
     wireListeners() {
@@ -2518,9 +3265,9 @@ document.addEventListener('DOMContentLoaded', () => {
               state.currentUser = data.user;
 
               if (remember) {
-                localStorage.setItem('rag_access_token', data.access_token);
+                safeStorageSet('rag_access_token', data.access_token);
               } else {
-                localStorage.removeItem('rag_access_token');
+                safeStorageRemove('rag_access_token');
               }
 
               setConnectionStatus(true, 'Connected');
@@ -2712,6 +3459,8 @@ document.addEventListener('DOMContentLoaded', () => {
     },
   };
 
+  await probeBackendCapabilities();
+  applyCapabilitiesUI();
   ChatSessionController.init();
-  LoginGateController.init();
+  await LoginGateController.init();
 });

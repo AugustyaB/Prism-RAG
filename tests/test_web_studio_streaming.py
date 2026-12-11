@@ -44,6 +44,8 @@ def setup_streaming_test_env(tmp_path_factory):
     test_db_path = test_db_dir / "test_metadata.db"
     test_db_url = f"sqlite:///{test_db_path}"
 
+    import src.agents.memory as mem_mod
+    import src.agents.tools as tools_mod
     import src.database.relational as rel
     import src.api.server as srv
     import src.auth.security as sec
@@ -56,6 +58,7 @@ def setup_streaming_test_env(tmp_path_factory):
     orig_upload_dir = settings.pdf_upload_dir
     orig_engine = rel.engine
     orig_session = rel.SessionLocal
+    orig_mem_mgr = srv.memory_manager
 
     test_upload_dir = test_db_dir / "uploads"
     test_upload_dir.mkdir(parents=True, exist_ok=True)
@@ -72,6 +75,10 @@ def setup_streaming_test_env(tmp_path_factory):
     srv.db_session_factory = test_session_maker
     sec.SessionLocal = test_session_maker
     ing.SessionLocal = test_session_maker
+    mem_mod.SessionLocal = test_session_maker
+    tools_mod.SessionLocal = test_session_maker
+    if srv.memory_manager is not None:
+        srv.memory_manager.session_factory = test_session_maker
 
     rel.init_db()
     sec.seed_demo_accounts()
@@ -94,6 +101,12 @@ def setup_streaming_test_env(tmp_path_factory):
     srv.db_session_factory = orig_session
     sec.SessionLocal = orig_session
     ing.SessionLocal = orig_session
+    mem_mod.SessionLocal = orig_session
+    tools_mod.SessionLocal = orig_session
+    srv.memory_manager = orig_mem_mgr
+    if srv.memory_manager is not None:
+        srv.memory_manager.session_factory = lambda: srv.SessionLocal()
+    test_engine.dispose()
     reset_semantic_cache()
 
 
@@ -236,20 +249,28 @@ def test_query_stream_sse_endpoint_delivery(client: TestClient):
 
 
 def test_query_stream_semantic_cache_replay_pill(client: TestClient):
-    """Verify consecutive queries trigger SemanticQueryCache and include cached telemetry pill."""
+    """Verify consecutive live stream queries trigger SemanticQueryCache and include cached telemetry pill."""
     headers = auth_header_for("analyst@default.org", "default_org", "ANALYST")
     payload = {
         "query": "Explain reciprocal rank fusion k=60 weighted scoring",
         "mode": "vector_only",
     }
 
-    # Initial query: caches the outcome
-    resp1 = client.post("/api/query/stream", json=payload, headers=headers)
-    assert resp1.status_code == 200
+    mock_live_gen = MagicMock()
+    mock_live_gen.model_name = "mock-live-model"
+    mock_live_gen.last_stream_fallback = False
+    mock_live_gen.stream_generate.return_value = iter(
+        ["Reciprocal ", "Rank ", "Fusion ", "(k=60) ", "combines ", "rankings."]
+    )
 
-    # Repeat query: must hit semantic query cache with <10ms lookup
-    resp2 = client.post("/api/query/stream", json=payload, headers=headers)
-    assert resp2.status_code == 200
+    with patch("src.api.server.get_generator", return_value=mock_live_gen):
+        # Initial query: generates live answer and caches the outcome
+        resp1 = client.post("/api/query/stream", json=payload, headers=headers)
+        assert resp1.status_code == 200
+
+        # Repeat query: must hit semantic query cache with <15ms lookup
+        resp2 = client.post("/api/query/stream", json=payload, headers=headers)
+        assert resp2.status_code == 200
 
     lines = resp2.text.strip().split("\n\n")
     events = [json.loads(l[6:]) for l in lines if l.startswith("data: ")]

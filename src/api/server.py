@@ -41,6 +41,7 @@ from src.database.vector_store import VectorStore
 from src.embeddings.embedder import LocalEmbedder
 from src.generation.generator import (
     get_generator,
+    is_provider_error_text,
     stream_extractive_answer,
     synthesize_extractive_answer,
 )
@@ -71,6 +72,14 @@ def ensure_services_initialized() -> None:
     """Lazily initialize backend singletons if not already initialized by lifespan."""
     global embedder, vector_store, retriever, ingestion_pipeline, job_manager, auto_ingest_watcher, memory_manager, agentic_pipeline
     if job_manager is not None:
+        if memory_manager is None:
+            memory_manager = ConversationMemoryManager(session_factory=lambda: SessionLocal())
+        if agentic_pipeline is None and retriever is not None and vector_store is not None:
+            agentic_pipeline = AgenticRAGPipeline(
+                retriever=retriever,
+                vector_store=vector_store,
+                memory_manager=memory_manager,
+            )
         return
     settings.ensure_dirs()
     init_db()
@@ -81,7 +90,7 @@ def ensure_services_initialized() -> None:
     ingestion_pipeline = IngestionPipeline()
     job_manager = IngestionJobManager(ingestion_pipeline, vector_store)
     auto_ingest_watcher = AutoIngestWatcher(job_manager)
-    memory_manager = ConversationMemoryManager(session_factory=SessionLocal)
+    memory_manager = ConversationMemoryManager(session_factory=lambda: SessionLocal())
     agentic_pipeline = AgenticRAGPipeline(
         retriever=retriever,
         vector_store=vector_store,
@@ -182,7 +191,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             or path.startswith("/redoc")
             or path == "/openapi.json"
             or path == "/health"
+            or path == "/favicon.ico"
+            or path == "/api/capabilities"
             or path.startswith("/api/jobs")
+            or (request.method == "GET" and not path.startswith("/api/"))
         ):
             return await call_next(request)
 
@@ -235,6 +247,23 @@ def favicon():
         '</svg>'
     )
     return Response(content=svg_icon, media_type="image/svg+xml")
+
+
+@app.get("/api/capabilities")
+async def get_capabilities() -> dict[str, Any]:
+    """Zero-I/O runtime capability handshake for frontend studio mode detection."""
+    return {
+        "mode": "full_stack",
+        "version": app.version,
+        "auth_enabled": settings.auth_enabled,
+        "upload_enabled": True,
+        "stream_enabled": True,
+        "sessions_enabled": True,
+        "metrics_enabled": True,
+        "team_enabled": True,
+        "storage_config_enabled": True,
+        "llm_provider": settings.llm_provider,
+    }
 
 
 @app.get("/api/config/llm-status")
@@ -817,9 +846,55 @@ def _execute_query_sync(
     synthesis_context = "\n\n".join(context_parts) if context_parts else outcome.get("context", "")
 
     # Generation stage with timing, token counting, and offline fallback
+    def _fallback_generation(
+        reason: str, current_prompt_tokens: int
+    ) -> tuple[str, int, int, str, str, bool]:
+        has_gemini_key = bool(effective_api_key or settings.gemini_api_key)
+        if has_gemini_key and provider != "gemini":
+            logger.warning(
+                "Provider '{}' unavailable ({}); failing over to Gemini cloud LLM.",
+                provider,
+                reason,
+            )
+            try:
+                gem_gen = get_generator("gemini", api_key=effective_api_key)
+                if hasattr(gem_gen, "generate_with_telemetry"):
+                    fb_raw = gem_gen.generate_with_telemetry(req.query, synthesis_context)
+                    if isinstance(fb_raw, tuple) and len(fb_raw) == 3:
+                        fb_ans, fb_pt, fb_ct = fb_raw
+                    else:
+                        fb_ans = gem_gen.generate(req.query, synthesis_context)
+                        fb_pt = current_prompt_tokens
+                        fb_ct = count_tokens(fb_ans)
+                else:
+                    fb_ans = gem_gen.generate(req.query, synthesis_context)
+                    fb_pt = current_prompt_tokens
+                    fb_ct = count_tokens(fb_ans)
+                if is_provider_error_text(fb_ans):
+                    raise RuntimeError(fb_ans)
+                return fb_ans, fb_pt, fb_ct, "gemini", "live", True
+            except Exception as fallback_exc:
+                logger.error("Gemini automatic fallback failed: {}", fallback_exc)
+
+        logger.warning(
+            "Provider '{}' unavailable ({}); synthesizing grounded extractive fallback.",
+            provider,
+            reason,
+        )
+        ext_ans = synthesize_extractive_answer(req.query, synthesis_context)
+        return (
+            ext_ans,
+            current_prompt_tokens,
+            count_tokens(ext_ans),
+            provider,
+            "degraded_extractive",
+            True,
+        )
+
     t_llm_start = time.perf_counter()
     provider_status = "live"
     provider_fallback = False
+    base_prompt_tokens = count_tokens(synthesis_context + " " + req.query)
     try:
         gen_result = None
         if hasattr(generator, "generate_with_telemetry"):
@@ -834,75 +909,37 @@ def _execute_query_sync(
             answer, prompt_tokens, completion_tokens = gen_result
         else:
             answer = generator.generate(req.query, synthesis_context)
-            prompt_tokens = count_tokens(synthesis_context + " " + req.query)
+            prompt_tokens = base_prompt_tokens
             completion_tokens = count_tokens(answer)
 
-        # Check for offline local provider connection failure strings
-        if (
-            "Error: LM Studio is not running" in answer
-            or "Error connecting to" in answer
-            or "Local LLM timed out" in answer
-        ):
-            has_gemini_key = bool(effective_api_key or settings.gemini_api_key)
-            if has_gemini_key and provider != "gemini":
-                logger.warning("Local provider '{}' is offline; automatically falling over to Gemini cloud LLM.", provider)
-                try:
-                    gem_gen = get_generator("gemini", api_key=effective_api_key)
-                    if hasattr(gem_gen, "generate_with_telemetry"):
-                        answer, prompt_tokens, completion_tokens = gem_gen.generate_with_telemetry(req.query, synthesis_context)
-                    else:
-                        answer = gem_gen.generate(req.query, synthesis_context)
-                        prompt_tokens = count_tokens(synthesis_context + " " + req.query)
-                        completion_tokens = count_tokens(answer)
-                    provider = "gemini"
-                    provider_status = "live"
-                    provider_fallback = True
-                except Exception as fallback_exc:
-                    logger.error("Gemini automatic fallback failed: {}", fallback_exc)
-                    answer = synthesize_extractive_answer(req.query, synthesis_context)
-                    provider_status = "degraded_extractive"
-                    provider_fallback = True
-                    completion_tokens = count_tokens(answer)
-            else:
-                logger.warning("Local provider '{}' is offline; synthesizing grounded extractive fallback.", provider)
-                answer = synthesize_extractive_answer(req.query, synthesis_context)
-                provider_status = "degraded_extractive"
-                provider_fallback = True
-                completion_tokens = count_tokens(answer)
+        if is_provider_error_text(answer):
+            (
+                answer,
+                prompt_tokens,
+                completion_tokens,
+                provider,
+                provider_status,
+                provider_fallback,
+            ) = _fallback_generation(answer, prompt_tokens)
     except (ConnectionError, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
-        has_gemini_key = bool(effective_api_key or settings.gemini_api_key)
-        if has_gemini_key and provider != "gemini":
-            logger.warning("Connection error to provider '{}' ({}); automatically falling over to Gemini cloud LLM.", provider, exc)
-            try:
-                gem_gen = get_generator("gemini", api_key=effective_api_key)
-                if hasattr(gem_gen, "generate_with_telemetry"):
-                    answer, prompt_tokens, completion_tokens = gem_gen.generate_with_telemetry(req.query, synthesis_context)
-                else:
-                    answer = gem_gen.generate(req.query, synthesis_context)
-                    prompt_tokens = count_tokens(synthesis_context + " " + req.query)
-                    completion_tokens = count_tokens(answer)
-                provider = "gemini"
-                provider_status = "live"
-                provider_fallback = True
-            except Exception as fallback_exc:
-                logger.error("Gemini automatic fallback failed: {}", fallback_exc)
-                answer = synthesize_extractive_answer(req.query, synthesis_context)
-                provider_status = "degraded_extractive"
-                provider_fallback = True
-                prompt_tokens = count_tokens(synthesis_context + " " + req.query)
-                completion_tokens = count_tokens(answer)
-        else:
-            logger.warning(f"Connection error to provider '{provider}' ({exc}); synthesizing grounded extractive fallback.")
-            answer = synthesize_extractive_answer(req.query, synthesis_context)
-            provider_status = "degraded_extractive"
-            provider_fallback = True
-            prompt_tokens = count_tokens(synthesis_context + " " + req.query)
-            completion_tokens = count_tokens(answer)
+        (
+            answer,
+            prompt_tokens,
+            completion_tokens,
+            provider,
+            provider_status,
+            provider_fallback,
+        ) = _fallback_generation(str(exc), base_prompt_tokens)
     except Exception as exc:
         logger.error(f"Generation error: {exc}")
-        answer = f"Error generating response: {exc}"
-        prompt_tokens = count_tokens(synthesis_context + " " + req.query)
-        completion_tokens = 0
+        (
+            answer,
+            prompt_tokens,
+            completion_tokens,
+            provider,
+            provider_status,
+            provider_fallback,
+        ) = _fallback_generation(str(exc), base_prompt_tokens)
 
     collector.record_stage("llm", (time.perf_counter() - t_llm_start) * 1000.0)
     collector.prompt_tokens = prompt_tokens
@@ -1028,8 +1065,14 @@ def _execute_query_sync(
         "tool_calls": tool_calls,
     }
 
-    # Store successful synthesis in Semantic Query Cache for instant future retrieval (<10ms)
-    if query_emb is not None and not conv_context:
+    # Store live, un-errored synthesis in Semantic Query Cache (<10ms replay)
+    if (
+        query_emb is not None
+        and not conv_context
+        and provider_status == "live"
+        and not provider_fallback
+        and not is_provider_error_text(answer)
+    ):
         try:
             cache.set(
                 query_text=req.query,
@@ -1082,12 +1125,27 @@ async def query_pipeline_stream(
     effective_api_key = req.api_key or header_key
     provider = req.provider or settings.llm_provider
 
+    if req.session_id and memory_manager:
+        sess = await run_in_threadpool(memory_manager.get_session, req.session_id)
+        if not sess:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Chat session '{req.session_id}' not found.",
+            )
+        if current_user and sess.get("org_id") != current_user.org_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Forbidden: session belongs to another organization.",
+            )
+
     try:
         generator = get_generator(provider, api_key=effective_api_key)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Generator init failed: {exc}") from exc
 
     async def sse_event_stream():
+        active_provider = provider
+        active_generator = generator
         user_org_id = current_user.org_id if current_user else "default_org"
         user_role = current_user.role if current_user else "VIEWER"
         cache = get_semantic_cache()
@@ -1218,7 +1276,9 @@ async def query_pipeline_stream(
                 yield f"data: {json.dumps({'token': tok})}\n\n"
 
             telemetry_dict = collector.to_dict()
-            _record_telemetry_collector(req, current_user, provider, generator, telemetry_dict, [])
+            _record_telemetry_collector(
+                req, current_user, active_provider, active_generator, telemetry_dict, []
+            )
 
             if req.session_id and memory_manager:
                 try:
@@ -1249,30 +1309,67 @@ async def query_pipeline_stream(
 
         synthesis_context = "\n\n".join(context_parts) if context_parts else outcome.get("context", "")
 
-        # Generation streaming
+        # Generation streaming with unified failover & accurate provider telemetry
         t_llm_start = time.perf_counter()
         provider_status = "live"
         provider_fallback = False
         tokens_collected: list[str] = []
 
-        def _sync_stream():
+        def _iter_generator_tokens(gen_obj: Any):
             try:
-                for tok in generator.stream_generate(req.query, synthesis_context):
-                    yield tok
-            except Exception as stream_err:
-                logger.warning("Stream generator failed: {}; falling back to extractive", stream_err)
-                for tok in stream_extractive_answer(req.query, synthesis_context):
-                    yield tok
+                yield from gen_obj.stream_generate(req.query, synthesis_context, raise_on_error=True)
+            except TypeError:
+                yield from gen_obj.stream_generate(req.query, synthesis_context)
 
         try:
-            for tok in _sync_stream():
-                tokens_collected.append(tok)
-                yield f"data: {json.dumps({'token': tok})}\n\n"
-        except Exception as exc:
-            logger.error("Streaming generation exception: {}", exc)
-            for tok in stream_extractive_answer(req.query, synthesis_context):
-                tokens_collected.append(tok)
-                yield f"data: {json.dumps({'token': tok})}\n\n"
+            for tok in _iter_generator_tokens(active_generator):
+                if tok:
+                    tokens_collected.append(tok)
+                    yield f"data: {json.dumps({'token': tok})}\n\n"
+            if getattr(active_generator, "last_stream_fallback", False) is True:
+                status_val = getattr(active_generator, "last_stream_status", None)
+                provider_status = status_val if isinstance(status_val, str) else "degraded_extractive"
+                provider_fallback = True
+        except Exception as stream_err:
+            has_gemini_key = bool(effective_api_key or settings.gemini_api_key)
+            gemini_recovered = False
+            if not tokens_collected and has_gemini_key and active_provider != "gemini":
+                logger.warning(
+                    "Streaming provider '{}' failed ({}); failing over to Gemini cloud LLM.",
+                    active_provider,
+                    stream_err,
+                )
+                try:
+                    gem_gen = get_generator("gemini", api_key=effective_api_key)
+                    gem_tokens: list[str] = []
+                    for tok in _iter_generator_tokens(gem_gen):
+                        if tok:
+                            gem_tokens.append(tok)
+                            tokens_collected.append(tok)
+                            yield f"data: {json.dumps({'token': tok})}\n\n"
+                    if gem_tokens and getattr(gem_gen, "last_stream_fallback", False) is not True:
+                        active_provider = "gemini"
+                        active_generator = gem_gen
+                        provider_status = "live"
+                        provider_fallback = True
+                        gemini_recovered = True
+                except Exception as fallback_exc:
+                    logger.error("Gemini streaming failover failed: {}", fallback_exc)
+
+            if not gemini_recovered:
+                logger.warning(
+                    "Stream generator failed ({}); falling back to grounded extractive synthesis.",
+                    stream_err,
+                )
+                provider_status = "degraded_extractive"
+                provider_fallback = True
+                if tokens_collected:
+                    notice = "\n\n---\n**Fallback Notice (Recovered via Grounded Excerpts):**\n\n"
+                    tokens_collected.append(notice)
+                    yield f"data: {json.dumps({'token': notice})}\n\n"
+                for tok in stream_extractive_answer(req.query, synthesis_context):
+                    tokens_collected.append(tok)
+                    yield f"data: {json.dumps({'token': tok})}\n\n"
 
         full_answer = "".join(tokens_collected)
         collector.record_stage("llm", (time.perf_counter() - t_llm_start) * 1000.0)
@@ -1280,11 +1377,11 @@ async def query_pipeline_stream(
         completion_tokens = count_tokens(full_answer)
         collector.prompt_tokens = prompt_tokens
         collector.completion_tokens = completion_tokens
-        model_name = getattr(generator, "model_name", provider)
+        model_name = getattr(active_generator, "model_name", active_provider)
         if not isinstance(model_name, str):
-            model_name = provider
+            model_name = active_provider
         collector.estimated_cost_usd = calculate_query_cost(
-            provider, model_name, prompt_tokens, completion_tokens
+            active_provider, model_name, prompt_tokens, completion_tokens
         )
         collector.finalize_total()
         telemetry_dict = collector.to_dict()
@@ -1311,7 +1408,9 @@ async def query_pipeline_stream(
                 }
             )
 
-        _record_telemetry_collector(req, current_user, provider, generator, telemetry_dict, cited_doc_ids)
+        _record_telemetry_collector(
+            req, current_user, active_provider, active_generator, telemetry_dict, cited_doc_ids
+        )
 
         if req.session_id and memory_manager:
             try:
@@ -1343,14 +1442,20 @@ async def query_pipeline_stream(
             "tool_calls": tool_calls,
         }
 
-        # Store streamed result in Semantic Cache
+        # Store live, un-errored streamed result in Semantic Cache
         if query_emb is None and active_embedder:
             try:
                 query_emb = await run_in_threadpool(active_embedder.embed_query, req.query)
             except Exception:
                 query_emb = None
 
-        if query_emb is not None and not conv_context:
+        if (
+            query_emb is not None
+            and not conv_context
+            and provider_status == "live"
+            and not provider_fallback
+            and not is_provider_error_text(full_answer)
+        ):
             try:
                 cache.set(
                     query_text=req.query,

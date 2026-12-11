@@ -130,10 +130,78 @@ def test_agentic_rag_pipeline_fsm_execution():
 
 
 @pytest.fixture
-def api_client():
-    """Create test client with initialized database services."""
+def api_client(tmp_path):
+    """Create test client with fully isolated temporary SQLite database."""
+    import src.agents.memory as mem_mod
+    import src.agents.tools as tools_mod
+    import src.api.server as srv
+    import src.auth.security as sec
+    import src.database.relational as rel
+    import src.jobs.ingestion_worker as ing
+    from src.config import settings
+
+    db_path = tmp_path / "fsm_api_metadata.db"
+    test_db_url = f"sqlite:///{db_path}"
+
+    orig_url = settings.database_url
+    orig_engine = rel.engine
+    orig_session = rel.SessionLocal
+    orig_mem_mgr = srv.memory_manager
+    orig_pipeline = srv.agentic_pipeline
+
+    settings.database_url = test_db_url
+    test_engine = create_engine(test_db_url, connect_args={"check_same_thread": False})
+    test_session_maker = sessionmaker(
+        bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False
+    )
+
+    rel.engine = test_engine
+    rel.SessionLocal = test_session_maker
+    srv.SessionLocal = test_session_maker
+    srv.db_session_factory = test_session_maker
+    sec.SessionLocal = test_session_maker
+    ing.SessionLocal = test_session_maker
+    mem_mod.SessionLocal = test_session_maker
+    tools_mod.SessionLocal = test_session_maker
+
+    rel.init_db()
+    sec.seed_demo_accounts()
     ensure_services_initialized()
-    return TestClient(app)
+
+    test_mem_mgr = ConversationMemoryManager(session_factory=lambda: srv.SessionLocal())
+    srv.memory_manager = test_mem_mgr
+    srv.agentic_pipeline = AgenticRAGPipeline(
+        retriever=srv.retriever,
+        vector_store=srv.vector_store,
+        memory_manager=test_mem_mgr,
+    )
+
+    def _override_get_db():
+        with test_session_maker() as s:
+            yield s
+
+    app.dependency_overrides[rel.get_db] = _override_get_db
+
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(rel.get_db, None)
+        settings.database_url = orig_url
+        rel.engine = orig_engine
+        rel.SessionLocal = orig_session
+        srv.SessionLocal = orig_session
+        srv.db_session_factory = orig_session
+        sec.SessionLocal = orig_session
+        ing.SessionLocal = orig_session
+        mem_mod.SessionLocal = orig_session
+        tools_mod.SessionLocal = orig_session
+        srv.memory_manager = (
+            orig_mem_mgr
+            if orig_mem_mgr is not None
+            else ConversationMemoryManager(session_factory=lambda: srv.SessionLocal())
+        )
+        srv.agentic_pipeline = orig_pipeline
+        test_engine.dispose()
 
 
 def _login(client: TestClient, email: str = "admin@default.org", password: str = "adminpassword123") -> str:

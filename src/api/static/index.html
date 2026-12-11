@@ -197,6 +197,9 @@
           <div class="progress-header">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path></svg>
             <span id="upload-status-text" class="progress-label">Preparing...</span>
+            <button id="upload-dismiss-btn" type="button" class="upload-dismiss-btn" aria-label="Dismiss upload status" title="Dismiss status">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
           </div>
           <div class="progress-track">
             <div id="upload-progress-bar" class="progress-fill" style="width: 0%"></div>
@@ -370,6 +373,10 @@
       </header>
 
       <div class="drawer-body">
+        <div id="metrics-status-banner" class="drawer-status-banner hidden">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          <span id="metrics-status-text"></span>
+        </div>
         <!-- Latency Percentiles -->
         <section class="metric-group">
           <h4 class="metric-group-title">Latency Percentiles (ms)</h4>
@@ -535,7 +542,7 @@
         </section>
 
         <!-- Section 3: Storage Engine Configuration -->
-        <section class="profile-section">
+        <section id="storage-config-section" class="profile-section">
           <h4 class="metric-group-title">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
             Storage Engine Configuration
@@ -720,6 +727,6 @@
   </div>
 
   <!-- Single script entry -->
-  <script src="script.js?v=13"></script>
+  <script src="script.js?v=14"></script>
 </body>
 </html>

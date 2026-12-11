@@ -304,6 +304,8 @@ def test_client(tmp_path):
     from unittest.mock import patch
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
+    import src.agents.memory as mem_mod
+    import src.agents.tools as tools_mod
     import src.database.relational as rel
     import src.api.server as srv
     import src.auth.security as sec
@@ -315,6 +317,7 @@ def test_client(tmp_path):
     orig_url = settings.database_url
     orig_engine = rel.engine
     orig_session = rel.SessionLocal
+    orig_mem_mgr = srv.memory_manager
 
     settings.database_url = test_db_url
     test_engine = create_engine(test_db_url, connect_args={"check_same_thread": False})
@@ -328,6 +331,10 @@ def test_client(tmp_path):
     srv.db_session_factory = test_session_maker
     sec.SessionLocal = test_session_maker
     ing.SessionLocal = test_session_maker
+    mem_mod.SessionLocal = test_session_maker
+    tools_mod.SessionLocal = test_session_maker
+    if srv.memory_manager is not None:
+        srv.memory_manager.session_factory = test_session_maker
 
     def _override_get_db():
         with test_session_maker() as s:
@@ -375,6 +382,11 @@ def test_client(tmp_path):
         srv.db_session_factory = orig_session
         sec.SessionLocal = orig_session
         ing.SessionLocal = orig_session
+        mem_mod.SessionLocal = orig_session
+        tools_mod.SessionLocal = orig_session
+        srv.memory_manager = orig_mem_mgr
+        if srv.memory_manager is not None:
+            srv.memory_manager.session_factory = lambda: srv.SessionLocal()
         test_engine.dispose()
         reset_semantic_cache()
 
@@ -410,7 +422,7 @@ def test_query_stream_sse_endpoint(test_client):
 
 
 def test_query_stream_instant_cache_replay(test_client):
-    """Verify consecutive stream queries replay instantly from SemanticQueryCache."""
+    """Verify consecutive live stream queries replay instantly from SemanticQueryCache."""
     token = create_access_token(data={"sub": "admin@default.org", "org_id": "default_org", "role": "ADMIN"})
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -419,13 +431,21 @@ def test_query_stream_instant_cache_replay(test_client):
         "mode": "vector_only",
     }
 
-    # First request: generates and caches response
-    resp1 = test_client.post("/api/query/stream", json=payload, headers=headers)
-    assert resp1.status_code == 200
+    from unittest.mock import MagicMock, patch
 
-    # Second request: must hit cache and return cached: true
-    resp2 = test_client.post("/api/query/stream", json=payload, headers=headers)
-    assert resp2.status_code == 200
+    mock_live_gen = MagicMock()
+    mock_live_gen.model_name = "mock-live-model"
+    mock_live_gen.last_stream_fallback = False
+    mock_live_gen.stream_generate.return_value = iter(["RRF ", "with ", "k=60 ", "fuses ", "ranks."])
+
+    with patch("src.api.server.get_generator", return_value=mock_live_gen):
+        # First request: generates and caches live response
+        resp1 = test_client.post("/api/query/stream", json=payload, headers=headers)
+        assert resp1.status_code == 200
+
+        # Second request: must hit cache and return cached: true
+        resp2 = test_client.post("/api/query/stream", json=payload, headers=headers)
+        assert resp2.status_code == 200
 
     lines = resp2.text.strip().split("\n\n")
     events = [json.loads(l[6:]) for l in lines if l.startswith("data: ")]

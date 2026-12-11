@@ -2,6 +2,24 @@
 
 All notable changes, architectural upgrades, and milestone completions for `Prism-RAG` are documented in this file.
 
+## [v3.1.1] — 2026-12-11 (Pre-Push Simulation, Capability Handshake & Fallback Hardening)
+
+### Added & Hardened
+- **Capability Negotiation & Static Showcase Parity (`src/api/server.py`, `src/api/static/demo_benchmark_index.json`, `script.js`)**:
+  - Added zero-I/O `GET /api/capabilities` endpoint returning runtime feature flags (`mode`, `auth_enabled`, `upload_enabled`, `stream_enabled`, `sessions_enabled`, `metrics_enabled`, `team_enabled`, `storage_config_enabled`) and exempted `/api/capabilities`, `/favicon.ico`, and non-API `GET` routes from `RateLimitMiddleware`.
+  - Generated pre-indexed static showcase bundle (`src/api/static/demo_benchmark_index.json`: 3 canonical benchmark PDFs, 60 contextual chunks, schema-normalized page/chunk counts) plus client-side BM25 lexical search and optional BYO-Key Gemini fallback on static Vercel deployments.
+- **Strict Error Classification, Stream Failover & Cache Isolation (`src/generation/generator.py`, `src/agents/state_machine.py`, `src/api/server.py`, `src/api/static/script.js`)**:
+  - Replaced hostname-based showcase guessing with `probeBackendCapabilities()` (`2.5s` timeout fallback to `static_showcase`).
+  - Restricted `AUTH ERROR` and `#login-gate-overlay` prompts strictly to `HTTP 401` when `auth_enabled === true`, and enabled tokenless open-access multi-turn sessions in `ChatSessionController`.
+  - Added `raise_on_error` + stream fallback metadata (`last_stream_status`, `last_stream_fallback`) + `is_provider_error_text()` across generators; prevented silent `"live"` masking on streaming failover and blocked `SemanticQueryCache.set()` on degraded/fallback/error responses.
+  - Added pre-stream `session_id` `404`/`403` validation on `POST /api/query/stream`, disambiguated session `404` vs endpoint `404`/`405`/`501` downgrade to `POST /api/query`, mid-stream EOF recovery banners, `AbortController` + monotonic `querySeq` race locks, upload dismiss controls, and defensive `localStorage`/XSS guards.
+- **Runtime Concurrency, Mobile Layout & Verification (`src/ingestion/ocr.py`, `src/api/static/style.css`, `tests/`)**:
+  - Serialized EasyOCR initialization/inference via `_EASYOCR_RUNTIME_LOCK` and single-worker executor; fixed `375px` mobile header wrapping in `style.css`; switched `server.py` session factory resolution to dynamic `lambda: SessionLocal()`.
+  - Added `tests/test_simulation_fault_injection.py` and `tests/playwright_audit/run_simulations.py` (Mode A Vercel Static `404` Mirror + Mode B Full-Stack Chaos Proxy).
+  - Certified **172/172 pytest suite passing**, **Playwright Mode A + Mode B passing (0 console/page errors)**, **42/42 AST layer checks passing**, `node --check` passing, and **0 live DB pollution**.
+
+---
+
 ## [v3.1.0] — 2026-10-29 (Milestone v3.1 Mathematical Foundation Optimization & Real-Time Performance Acceleration)
 
 ### Added

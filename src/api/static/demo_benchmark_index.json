@@ -1,0 +1,1199 @@
+{
+  "version": "3.1.1",
+  "generated_from": "data/benchmark_pdfs",
+  "documents": [
+    {
+      "filename": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "total_pages": 4,
+      "page_count": 4,
+      "total_chunks": 24,
+      "chunk_count": 24,
+      "visibility": "ORG",
+      "org_id": "default_org",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ],
+      "status": "COMPLETED"
+    },
+    {
+      "filename": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "total_pages": 3,
+      "page_count": 3,
+      "total_chunks": 10,
+      "chunk_count": 10,
+      "visibility": "ORG",
+      "org_id": "default_org",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ],
+      "status": "COMPLETED"
+    },
+    {
+      "filename": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "total_pages": 4,
+      "page_count": 4,
+      "total_chunks": 26,
+      "chunk_count": 26,
+      "visibility": "ORG",
+      "org_id": "default_org",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ],
+      "status": "COMPLETED"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "e905d71d725c:0",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "compliance_policy.pdf::parent_0",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1]",
+      "text": "Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nCorporate Policy SEC-POL-2026: Information Security & Data Governance\nEffective Date: January 1, 2026 | Authority: Global Data Protection Office\nScope: All enterprise cloud infrastructure, relational databases, vector",
+      "parent_text": "Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nCorporate Policy SEC-POL-2026: Information Security & Data Governance\nEffective Date: January 1, 2026 | Authority: Global Data Protection Office\nScope: All enterprise cloud infrastructure, relational databases, vector storage, and distributed services.\nClause SEC-4.1.2: Mandatory Encryption of Data at Rest\nAll enterprise production data stored in persistent relational databases, vector indexes, and object stores\nmust be encrypted at rest using AES-256-GCM encryption. Cryptographic envelope keys must be rotated\nevery 90 days under automated hardware security module (HSM) control. Unencrypted storage of\nsensitive data is strictly prohibited.\nClause SEC-4.2.1: Data Classification Tiering\nEnterprise data is partitioned into two regulatory tiers:\n? TIER-1 RESTRICTED: Personally Identifiable Information (PII), customer payment instruments, medical\nrecords, and master credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:1",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "compliance_policy.pdf::parent_0",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1]",
+      "text": "infrastructure, relational databases, vector storage, and distributed services.\nClause SEC-4.1.2: Mandatory Encryption of Data at Rest\nAll enterprise production data stored in persistent relational databases, vector indexes, and object stores\nmust be encrypted at rest using AES-256-GCM encryption.",
+      "parent_text": "Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nCorporate Policy SEC-POL-2026: Information Security & Data Governance\nEffective Date: January 1, 2026 | Authority: Global Data Protection Office\nScope: All enterprise cloud infrastructure, relational databases, vector storage, and distributed services.\nClause SEC-4.1.2: Mandatory Encryption of Data at Rest\nAll enterprise production data stored in persistent relational databases, vector indexes, and object stores\nmust be encrypted at rest using AES-256-GCM encryption. Cryptographic envelope keys must be rotated\nevery 90 days under automated hardware security module (HSM) control. Unencrypted storage of\nsensitive data is strictly prohibited.\nClause SEC-4.2.1: Data Classification Tiering\nEnterprise data is partitioned into two regulatory tiers:\n? TIER-1 RESTRICTED: Personally Identifiable Information (PII), customer payment instruments, medical\nrecords, and master credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:2",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "compliance_policy.pdf::parent_0",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1]",
+      "text": "encrypted at rest using AES-256-GCM encryption. Cryptographic envelope keys must be rotated\nevery 90 days under automated hardware security module (HSM) control. Unencrypted storage of\nsensitive data is strictly prohibited.",
+      "parent_text": "Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nCorporate Policy SEC-POL-2026: Information Security & Data Governance\nEffective Date: January 1, 2026 | Authority: Global Data Protection Office\nScope: All enterprise cloud infrastructure, relational databases, vector storage, and distributed services.\nClause SEC-4.1.2: Mandatory Encryption of Data at Rest\nAll enterprise production data stored in persistent relational databases, vector indexes, and object stores\nmust be encrypted at rest using AES-256-GCM encryption. Cryptographic envelope keys must be rotated\nevery 90 days under automated hardware security module (HSM) control. Unencrypted storage of\nsensitive data is strictly prohibited.\nClause SEC-4.2.1: Data Classification Tiering\nEnterprise data is partitioned into two regulatory tiers:\n? TIER-1 RESTRICTED: Personally Identifiable Information (PII), customer payment instruments, medical\nrecords, and master credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:3",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "compliance_policy.pdf::parent_0",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1]",
+      "text": "storage of\nsensitive data is strictly prohibited.\nClause SEC-4.2.1: Data Classification Tiering\nEnterprise data is partitioned into two regulatory tiers:\n? TIER-1 RESTRICTED: Personally Identifiable Information (PII), customer payment instruments, medical\nrecords, and master credentials.\n?",
+      "parent_text": "Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nCorporate Policy SEC-POL-2026: Information Security & Data Governance\nEffective Date: January 1, 2026 | Authority: Global Data Protection Office\nScope: All enterprise cloud infrastructure, relational databases, vector storage, and distributed services.\nClause SEC-4.1.2: Mandatory Encryption of Data at Rest\nAll enterprise production data stored in persistent relational databases, vector indexes, and object stores\nmust be encrypted at rest using AES-256-GCM encryption. Cryptographic envelope keys must be rotated\nevery 90 days under automated hardware security module (HSM) control. Unencrypted storage of\nsensitive data is strictly prohibited.\nClause SEC-4.2.1: Data Classification Tiering\nEnterprise data is partitioned into two regulatory tiers:\n? TIER-1 RESTRICTED: Personally Identifiable Information (PII), customer payment instruments, medical\nrecords, and master credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:4",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "compliance_policy.pdf::parent_0",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1]",
+      "text": "medical\nrecords, and master credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.",
+      "parent_text": "Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nCorporate Policy SEC-POL-2026: Information Security & Data Governance\nEffective Date: January 1, 2026 | Authority: Global Data Protection Office\nScope: All enterprise cloud infrastructure, relational databases, vector storage, and distributed services.\nClause SEC-4.1.2: Mandatory Encryption of Data at Rest\nAll enterprise production data stored in persistent relational databases, vector indexes, and object stores\nmust be encrypted at rest using AES-256-GCM encryption. Cryptographic envelope keys must be rotated\nevery 90 days under automated hardware security module (HSM) control. Unencrypted storage of\nsensitive data is strictly prohibited.\nClause SEC-4.2.1: Data Classification Tiering\nEnterprise data is partitioned into two regulatory tiers:\n? TIER-1 RESTRICTED: Personally Identifiable Information (PII), customer payment instruments, medical\nrecords, and master credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:5",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_1",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1-3]",
+      "text": "credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.",
+      "parent_text": "credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.1: Financial and Accounting Record Retention\nAll general ledger entries, tax filings, audit workpapers, vendor invoices, and financial transaction records\nmust be retained for a mandatory duration of exactly 7 years (84 months) following the conclusion of the\ncorporate fiscal year. Premature destruction of financial records constitutes a severe compliance violation\nsubject to immediate regulatory notification.\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part A)\nTo balance cybersecurity auditability with data minimization mandates, Clause RET-7.3.4 governs edge\ntelemetry and security audit log destruction, requiring that edge telemetry logs collected from IoT gateways\nmust be retained for exactly 30 days before irreversible cryptographic shredding, whereas Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ?",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:6",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_1",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1-3]",
+      "text": "financial\nforecasts, and internal communications.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.1: Financial and Accounting Record Retention\nAll general ledger entries, tax filings, audit workpapers, vendor invoices, and financial transaction records",
+      "parent_text": "credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.1: Financial and Accounting Record Retention\nAll general ledger entries, tax filings, audit workpapers, vendor invoices, and financial transaction records\nmust be retained for a mandatory duration of exactly 7 years (84 months) following the conclusion of the\ncorporate fiscal year. Premature destruction of financial records constitutes a severe compliance violation\nsubject to immediate regulatory notification.\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part A)\nTo balance cybersecurity auditability with data minimization mandates, Clause RET-7.3.4 governs edge\ntelemetry and security audit log destruction, requiring that edge telemetry logs collected from IoT gateways\nmust be retained for exactly 30 days before irreversible cryptographic shredding, whereas Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ?",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:7",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_1",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1-3]",
+      "text": "invoices, and financial transaction records\nmust be retained for a mandatory duration of exactly 7 years (84 months) following the conclusion of the\ncorporate fiscal year.",
+      "parent_text": "credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.1: Financial and Accounting Record Retention\nAll general ledger entries, tax filings, audit workpapers, vendor invoices, and financial transaction records\nmust be retained for a mandatory duration of exactly 7 years (84 months) following the conclusion of the\ncorporate fiscal year. Premature destruction of financial records constitutes a severe compliance violation\nsubject to immediate regulatory notification.\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part A)\nTo balance cybersecurity auditability with data minimization mandates, Clause RET-7.3.4 governs edge\ntelemetry and security audit log destruction, requiring that edge telemetry logs collected from IoT gateways\nmust be retained for exactly 30 days before irreversible cryptographic shredding, whereas Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ?",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:8",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_1",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1-3]",
+      "text": "the conclusion of the\ncorporate fiscal year. Premature destruction of financial records constitutes a severe compliance violation\nsubject to immediate regulatory notification.",
+      "parent_text": "credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.1: Financial and Accounting Record Retention\nAll general ledger entries, tax filings, audit workpapers, vendor invoices, and financial transaction records\nmust be retained for a mandatory duration of exactly 7 years (84 months) following the conclusion of the\ncorporate fiscal year. Premature destruction of financial records constitutes a severe compliance violation\nsubject to immediate regulatory notification.\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part A)\nTo balance cybersecurity auditability with data minimization mandates, Clause RET-7.3.4 governs edge\ntelemetry and security audit log destruction, requiring that edge telemetry logs collected from IoT gateways\nmust be retained for exactly 30 days before irreversible cryptographic shredding, whereas Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ?",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:9",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_1",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1-3]",
+      "text": "subject to immediate regulatory notification.\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part A)\nTo balance cybersecurity auditability with data minimization mandates, Clause RET-7.3.4 governs edge\ntelemetry and security audit log destruction, requiring that edge",
+      "parent_text": "credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.1: Financial and Accounting Record Retention\nAll general ledger entries, tax filings, audit workpapers, vendor invoices, and financial transaction records\nmust be retained for a mandatory duration of exactly 7 years (84 months) following the conclusion of the\ncorporate fiscal year. Premature destruction of financial records constitutes a severe compliance violation\nsubject to immediate regulatory notification.\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part A)\nTo balance cybersecurity auditability with data minimization mandates, Clause RET-7.3.4 governs edge\ntelemetry and security audit log destruction, requiring that edge telemetry logs collected from IoT gateways\nmust be retained for exactly 30 days before irreversible cryptographic shredding, whereas Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ?",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:10",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_1",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1-3]",
+      "text": "audit log destruction, requiring that edge telemetry logs collected from IoT gateways\nmust be retained for exactly 30 days before irreversible cryptographic shredding, whereas Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and",
+      "parent_text": "credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.1: Financial and Accounting Record Retention\nAll general ledger entries, tax filings, audit workpapers, vendor invoices, and financial transaction records\nmust be retained for a mandatory duration of exactly 7 years (84 months) following the conclusion of the\ncorporate fiscal year. Premature destruction of financial records constitutes a severe compliance violation\nsubject to immediate regulatory notification.\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part A)\nTo balance cybersecurity auditability with data minimization mandates, Clause RET-7.3.4 governs edge\ntelemetry and security audit log destruction, requiring that edge telemetry logs collected from IoT gateways\nmust be retained for exactly 30 days before irreversible cryptographic shredding, whereas Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ?",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:11",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 1,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_1",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 1-3]",
+      "text": "Clause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ?",
+      "parent_text": "credentials.\n? TIER-2 CONFIDENTIAL: Internal architectural specifications, non-public source code, financial\nforecasts, and internal communications.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.1: Financial and Accounting Record Retention\nAll general ledger entries, tax filings, audit workpapers, vendor invoices, and financial transaction records\nmust be retained for a mandatory duration of exactly 7 years (84 months) following the conclusion of the\ncorporate fiscal year. Premature destruction of financial records constitutes a severe compliance violation\nsubject to immediate regulatory notification.\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part A)\nTo balance cybersecurity auditability with data minimization mandates, Clause RET-7.3.4 governs edge\ntelemetry and security audit log destruction, requiring that edge telemetry logs collected from IoT gateways\nmust be retained for exactly 30 days before irreversible cryptographic shredding, whereas Global Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ?",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:12",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_2",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3]",
+      "text": "Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ?",
+      "parent_text": "Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ? Continued from Page\n2)\nClause RET-7.3.4 further dictates that security audit traces and privileged access session recordings must\nbe preserved for exactly 180 days to support forensic breach investigations.\nClause DPO-12.4: Data Subject Access Requests (DSAR) and Right to Erasure\nData subjects may exercise their right to erasure under international privacy frameworks. All valid DSAR\ndeletion requests must be fully executed across all production databases, search indexes, and backup\narchives within a strict Service Level Agreement of exactly 30 calendar days. The designated corporate\nescalation contact is the Chief Privacy Officer via privacy-officer@enterprise-corp.internal.\nClause DPO-12.5: Cross-Border Data Transfer Restrictions\nTransfer of TIER-1 RESTRICTED customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:13",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_2",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3]",
+      "text": "and Operational Trace Governance (Part B ? Continued from Page\n2)\nClause RET-7.3.4 further dictates that security audit traces and privileged access session recordings must\nbe preserved for exactly 180 days to support forensic breach investigations.",
+      "parent_text": "Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ? Continued from Page\n2)\nClause RET-7.3.4 further dictates that security audit traces and privileged access session recordings must\nbe preserved for exactly 180 days to support forensic breach investigations.\nClause DPO-12.4: Data Subject Access Requests (DSAR) and Right to Erasure\nData subjects may exercise their right to erasure under international privacy frameworks. All valid DSAR\ndeletion requests must be fully executed across all production databases, search indexes, and backup\narchives within a strict Service Level Agreement of exactly 30 calendar days. The designated corporate\nescalation contact is the Chief Privacy Officer via privacy-officer@enterprise-corp.internal.\nClause DPO-12.5: Cross-Border Data Transfer Restrictions\nTransfer of TIER-1 RESTRICTED customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:14",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_2",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3]",
+      "text": "days to support forensic breach investigations.\nClause DPO-12.4: Data Subject Access Requests (DSAR) and Right to Erasure\nData subjects may exercise their right to erasure under international privacy frameworks.",
+      "parent_text": "Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ? Continued from Page\n2)\nClause RET-7.3.4 further dictates that security audit traces and privileged access session recordings must\nbe preserved for exactly 180 days to support forensic breach investigations.\nClause DPO-12.4: Data Subject Access Requests (DSAR) and Right to Erasure\nData subjects may exercise their right to erasure under international privacy frameworks. All valid DSAR\ndeletion requests must be fully executed across all production databases, search indexes, and backup\narchives within a strict Service Level Agreement of exactly 30 calendar days. The designated corporate\nescalation contact is the Chief Privacy Officer via privacy-officer@enterprise-corp.internal.\nClause DPO-12.5: Cross-Border Data Transfer Restrictions\nTransfer of TIER-1 RESTRICTED customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:15",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_2",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3]",
+      "text": "erasure under international privacy frameworks. All valid DSAR\ndeletion requests must be fully executed across all production databases, search indexes, and backup\narchives within a strict Service Level Agreement of exactly 30 calendar days.",
+      "parent_text": "Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ? Continued from Page\n2)\nClause RET-7.3.4 further dictates that security audit traces and privileged access session recordings must\nbe preserved for exactly 180 days to support forensic breach investigations.\nClause DPO-12.4: Data Subject Access Requests (DSAR) and Right to Erasure\nData subjects may exercise their right to erasure under international privacy frameworks. All valid DSAR\ndeletion requests must be fully executed across all production databases, search indexes, and backup\narchives within a strict Service Level Agreement of exactly 30 calendar days. The designated corporate\nescalation contact is the Chief Privacy Officer via privacy-officer@enterprise-corp.internal.\nClause DPO-12.5: Cross-Border Data Transfer Restrictions\nTransfer of TIER-1 RESTRICTED customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:16",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_2",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3]",
+      "text": "Level Agreement of exactly 30 calendar days. The designated corporate\nescalation contact is the Chief Privacy Officer via privacy-officer@enterprise-corp.internal.",
+      "parent_text": "Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ? Continued from Page\n2)\nClause RET-7.3.4 further dictates that security audit traces and privileged access session recordings must\nbe preserved for exactly 180 days to support forensic breach investigations.\nClause DPO-12.4: Data Subject Access Requests (DSAR) and Right to Erasure\nData subjects may exercise their right to erasure under international privacy frameworks. All valid DSAR\ndeletion requests must be fully executed across all production databases, search indexes, and backup\narchives within a strict Service Level Agreement of exactly 30 calendar days. The designated corporate\nescalation contact is the Chief Privacy Officer via privacy-officer@enterprise-corp.internal.\nClause DPO-12.5: Cross-Border Data Transfer Restrictions\nTransfer of TIER-1 RESTRICTED customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:17",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 3,
+      "parent_id": "compliance_policy.pdf::parent_2",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3]",
+      "text": "via privacy-officer@enterprise-corp.internal.\nClause DPO-12.5: Cross-Border Data Transfer Restrictions\nTransfer of TIER-1 RESTRICTED customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.",
+      "parent_text": "Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause RET-7.3.4: Telemetry, Logging and Operational Trace Governance (Part B ? Continued from Page\n2)\nClause RET-7.3.4 further dictates that security audit traces and privileged access session recordings must\nbe preserved for exactly 180 days to support forensic breach investigations.\nClause DPO-12.4: Data Subject Access Requests (DSAR) and Right to Erasure\nData subjects may exercise their right to erasure under international privacy frameworks. All valid DSAR\ndeletion requests must be fully executed across all production databases, search indexes, and backup\narchives within a strict Service Level Agreement of exactly 30 calendar days. The designated corporate\nescalation contact is the Chief Privacy Officer via privacy-officer@enterprise-corp.internal.\nClause DPO-12.5: Cross-Border Data Transfer Restrictions\nTransfer of TIER-1 RESTRICTED customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:18",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "compliance_policy.pdf::parent_3",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3-4]",
+      "text": "customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.",
+      "parent_text": "customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause AUD-9.0.1: Mandatory Annual Compliance Audits\nThe enterprise must undergo formal independent third-party SOC 2 Type II and ISO 27001 compliance\nexaminations every 12 months. Audit reports must be reviewed by the Board Audit Committee and\nmaintained on file for 5 years.\nClause AUD-9.2.3: Non-Compliance Penalties and Enforcement\nViolations of this framework are categorized into three severity levels. A Level-3 critical compliance breach\ntriggers immediate executive committee intervention and mandates formal notification to regulatory\nsupervisory authorities within 72 hours of incident confirmation. Willful non-compliance may result in\ndisciplinary termination and civil liability.\nClause AUD-9.4.0: Policy Review and Revision Cadence\nThis policy document is subject to mandatory annual re-certification every November by the Chief\nInformation Security Officer.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:19",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "compliance_policy.pdf::parent_3",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3-4]",
+      "text": "and end-to-end transport encryption over TLS 1.3.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause AUD-9.0.1: Mandatory Annual Compliance Audits\nThe enterprise must undergo formal independent third-party SOC 2 Type II and ISO 27001 compliance\nexaminations every",
+      "parent_text": "customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause AUD-9.0.1: Mandatory Annual Compliance Audits\nThe enterprise must undergo formal independent third-party SOC 2 Type II and ISO 27001 compliance\nexaminations every 12 months. Audit reports must be reviewed by the Board Audit Committee and\nmaintained on file for 5 years.\nClause AUD-9.2.3: Non-Compliance Penalties and Enforcement\nViolations of this framework are categorized into three severity levels. A Level-3 critical compliance breach\ntriggers immediate executive committee intervention and mandates formal notification to regulatory\nsupervisory authorities within 72 hours of incident confirmation. Willful non-compliance may result in\ndisciplinary termination and civil liability.\nClause AUD-9.4.0: Policy Review and Revision Cadence\nThis policy document is subject to mandatory annual re-certification every November by the Chief\nInformation Security Officer.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:20",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "compliance_policy.pdf::parent_3",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3-4]",
+      "text": "II and ISO 27001 compliance\nexaminations every 12 months. Audit reports must be reviewed by the Board Audit Committee and\nmaintained on file for 5 years.\nClause AUD-9.2.3: Non-Compliance Penalties and Enforcement\nViolations of this framework are categorized into three severity levels.",
+      "parent_text": "customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause AUD-9.0.1: Mandatory Annual Compliance Audits\nThe enterprise must undergo formal independent third-party SOC 2 Type II and ISO 27001 compliance\nexaminations every 12 months. Audit reports must be reviewed by the Board Audit Committee and\nmaintained on file for 5 years.\nClause AUD-9.2.3: Non-Compliance Penalties and Enforcement\nViolations of this framework are categorized into three severity levels. A Level-3 critical compliance breach\ntriggers immediate executive committee intervention and mandates formal notification to regulatory\nsupervisory authorities within 72 hours of incident confirmation. Willful non-compliance may result in\ndisciplinary termination and civil liability.\nClause AUD-9.4.0: Policy Review and Revision Cadence\nThis policy document is subject to mandatory annual re-certification every November by the Chief\nInformation Security Officer.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:21",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "compliance_policy.pdf::parent_3",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3-4]",
+      "text": "are categorized into three severity levels. A Level-3 critical compliance breach\ntriggers immediate executive committee intervention and mandates formal notification to regulatory\nsupervisory authorities within 72 hours of incident confirmation.",
+      "parent_text": "customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause AUD-9.0.1: Mandatory Annual Compliance Audits\nThe enterprise must undergo formal independent third-party SOC 2 Type II and ISO 27001 compliance\nexaminations every 12 months. Audit reports must be reviewed by the Board Audit Committee and\nmaintained on file for 5 years.\nClause AUD-9.2.3: Non-Compliance Penalties and Enforcement\nViolations of this framework are categorized into three severity levels. A Level-3 critical compliance breach\ntriggers immediate executive committee intervention and mandates formal notification to regulatory\nsupervisory authorities within 72 hours of incident confirmation. Willful non-compliance may result in\ndisciplinary termination and civil liability.\nClause AUD-9.4.0: Policy Review and Revision Cadence\nThis policy document is subject to mandatory annual re-certification every November by the Chief\nInformation Security Officer.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:22",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "compliance_policy.pdf::parent_3",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3-4]",
+      "text": "within 72 hours of incident confirmation. Willful non-compliance may result in\ndisciplinary termination and civil liability.",
+      "parent_text": "customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause AUD-9.0.1: Mandatory Annual Compliance Audits\nThe enterprise must undergo formal independent third-party SOC 2 Type II and ISO 27001 compliance\nexaminations every 12 months. Audit reports must be reviewed by the Board Audit Committee and\nmaintained on file for 5 years.\nClause AUD-9.2.3: Non-Compliance Penalties and Enforcement\nViolations of this framework are categorized into three severity levels. A Level-3 critical compliance breach\ntriggers immediate executive committee intervention and mandates formal notification to regulatory\nsupervisory authorities within 72 hours of incident confirmation. Willful non-compliance may result in\ndisciplinary termination and civil liability.\nClause AUD-9.4.0: Policy Review and Revision Cadence\nThis policy document is subject to mandatory annual re-certification every November by the Chief\nInformation Security Officer.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "e905d71d725c:23",
+      "pdf": "compliance_policy.pdf",
+      "file_hash": "e905d71d725cceff3b02c4ac162b31e9d240abdaa84fb3893c65031774796ca8",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "compliance_policy.pdf::parent_3",
+      "contextual_header": "[Document: compliance_policy.pdf | Page: 3-4]",
+      "text": "in\ndisciplinary termination and civil liability.\nClause AUD-9.4.0: Policy Review and Revision Cadence\nThis policy document is subject to mandatory annual re-certification every November by the Chief\nInformation Security Officer.",
+      "parent_text": "customer data across sovereign jurisdictions requires validated\nStandard Contractual Clauses (SCCs) and end-to-end transport encryption over TLS 1.3.\nGlobal Corporate Data Retention and Privacy Governance Framework (SEC-POL-2026)\nClause AUD-9.0.1: Mandatory Annual Compliance Audits\nThe enterprise must undergo formal independent third-party SOC 2 Type II and ISO 27001 compliance\nexaminations every 12 months. Audit reports must be reviewed by the Board Audit Committee and\nmaintained on file for 5 years.\nClause AUD-9.2.3: Non-Compliance Penalties and Enforcement\nViolations of this framework are categorized into three severity levels. A Level-3 critical compliance breach\ntriggers immediate executive committee intervention and mandates formal notification to regulatory\nsupervisory authorities within 72 hours of incident confirmation. Willful non-compliance may result in\ndisciplinary termination and civil liability.\nClause AUD-9.4.0: Policy Review and Revision Cadence\nThis policy document is subject to mandatory annual re-certification every November by the Chief\nInformation Security Officer.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:0",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "scanned_operations_log.pdf::parent_0",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 1-2]",
+      "text": "Data Center Alpha Operational Shift Incident Logs · Page 1\nData Center Alpha ? Operational Incident Shift Log\nFacility: Ashburn Building 4 | Shift: Night Operations 00:00 - 08:00 UTC\nIncident INC-8821:\n? Incident ID: INC-8821\n? Timestamp: 2026-03-14 04:12 UTC\n?",
+      "parent_text": "Data Center Alpha Operational Shift Incident Logs · Page 1\nData Center Alpha ? Operational Incident Shift Log\nFacility: Ashburn Building 4 | Shift: Night Operations 00:00 - 08:00 UTC\nIncident INC-8821:\n? Incident ID: INC-8821\n? Timestamp: 2026-03-14 04:12 UTC\n? Location: Rack Alpha-7 Power Distribution Unit (PDU)\n? Root Cause: A faulty circuit breaker tripped under unexpected thermal overload during peak batch\nworkloads.\n? Impact: Redundant PDU secondary feed took over load immediately. Zero server downtime.\n? Resolution Duration: Resolved in 42 minutes by replacing breaker unit.\nIncident INC-9943:\n? Incident ID: INC-9943\n? Timestamp: 2026-03-18 11:30 UTC\n? Location: Top-of-Rack Switch Leaf-04\n? Root Cause: Top-of-rack network switch firmware crashed due to a memory leak in the internal BGP\nrouting daemon.\n? Resolution: Switch failover completed automatically; secondary spine rebooted and cleared buffer in 18\nminutes.\nData Center Alpha Scanned Emergency Incident Report - Page 2. Incident ID: INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:1",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "scanned_operations_log.pdf::parent_0",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 1-2]",
+      "text": "ID: INC-8821\n? Timestamp: 2026-03-14 04:12 UTC\n? Location: Rack Alpha-7 Power Distribution Unit (PDU)\n? Root Cause: A faulty circuit breaker tripped under unexpected thermal overload during peak batch\nworkloads.\n? Impact: Redundant PDU secondary feed took over load immediately.",
+      "parent_text": "Data Center Alpha Operational Shift Incident Logs · Page 1\nData Center Alpha ? Operational Incident Shift Log\nFacility: Ashburn Building 4 | Shift: Night Operations 00:00 - 08:00 UTC\nIncident INC-8821:\n? Incident ID: INC-8821\n? Timestamp: 2026-03-14 04:12 UTC\n? Location: Rack Alpha-7 Power Distribution Unit (PDU)\n? Root Cause: A faulty circuit breaker tripped under unexpected thermal overload during peak batch\nworkloads.\n? Impact: Redundant PDU secondary feed took over load immediately. Zero server downtime.\n? Resolution Duration: Resolved in 42 minutes by replacing breaker unit.\nIncident INC-9943:\n? Incident ID: INC-9943\n? Timestamp: 2026-03-18 11:30 UTC\n? Location: Top-of-Rack Switch Leaf-04\n? Root Cause: Top-of-rack network switch firmware crashed due to a memory leak in the internal BGP\nrouting daemon.\n? Resolution: Switch failover completed automatically; secondary spine rebooted and cleared buffer in 18\nminutes.\nData Center Alpha Scanned Emergency Incident Report - Page 2. Incident ID: INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:2",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "scanned_operations_log.pdf::parent_0",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 1-2]",
+      "text": "PDU secondary feed took over load immediately. Zero server downtime.\n? Resolution Duration: Resolved in 42 minutes by replacing breaker unit.\nIncident INC-9943:\n? Incident ID: INC-9943\n? Timestamp: 2026-03-18 11:30 UTC\n? Location: Top-of-Rack Switch Leaf-04\n?",
+      "parent_text": "Data Center Alpha Operational Shift Incident Logs · Page 1\nData Center Alpha ? Operational Incident Shift Log\nFacility: Ashburn Building 4 | Shift: Night Operations 00:00 - 08:00 UTC\nIncident INC-8821:\n? Incident ID: INC-8821\n? Timestamp: 2026-03-14 04:12 UTC\n? Location: Rack Alpha-7 Power Distribution Unit (PDU)\n? Root Cause: A faulty circuit breaker tripped under unexpected thermal overload during peak batch\nworkloads.\n? Impact: Redundant PDU secondary feed took over load immediately. Zero server downtime.\n? Resolution Duration: Resolved in 42 minutes by replacing breaker unit.\nIncident INC-9943:\n? Incident ID: INC-9943\n? Timestamp: 2026-03-18 11:30 UTC\n? Location: Top-of-Rack Switch Leaf-04\n? Root Cause: Top-of-rack network switch firmware crashed due to a memory leak in the internal BGP\nrouting daemon.\n? Resolution: Switch failover completed automatically; secondary spine rebooted and cleared buffer in 18\nminutes.\nData Center Alpha Scanned Emergency Incident Report - Page 2. Incident ID: INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:3",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "scanned_operations_log.pdf::parent_0",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 1-2]",
+      "text": "UTC\n? Location: Top-of-Rack Switch Leaf-04\n? Root Cause: Top-of-rack network switch firmware crashed due to a memory leak in the internal BGP\nrouting daemon.\n? Resolution: Switch failover completed automatically; secondary spine rebooted and cleared buffer in 18\nminutes.",
+      "parent_text": "Data Center Alpha Operational Shift Incident Logs · Page 1\nData Center Alpha ? Operational Incident Shift Log\nFacility: Ashburn Building 4 | Shift: Night Operations 00:00 - 08:00 UTC\nIncident INC-8821:\n? Incident ID: INC-8821\n? Timestamp: 2026-03-14 04:12 UTC\n? Location: Rack Alpha-7 Power Distribution Unit (PDU)\n? Root Cause: A faulty circuit breaker tripped under unexpected thermal overload during peak batch\nworkloads.\n? Impact: Redundant PDU secondary feed took over load immediately. Zero server downtime.\n? Resolution Duration: Resolved in 42 minutes by replacing breaker unit.\nIncident INC-9943:\n? Incident ID: INC-9943\n? Timestamp: 2026-03-18 11:30 UTC\n? Location: Top-of-Rack Switch Leaf-04\n? Root Cause: Top-of-rack network switch firmware crashed due to a memory leak in the internal BGP\nrouting daemon.\n? Resolution: Switch failover completed automatically; secondary spine rebooted and cleared buffer in 18\nminutes.\nData Center Alpha Scanned Emergency Incident Report - Page 2. Incident ID: INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:4",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "scanned_operations_log.pdf::parent_0",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 1-2]",
+      "text": "spine rebooted and cleared buffer in 18\nminutes.\nData Center Alpha Scanned Emergency Incident Report - Page 2. Incident ID: INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop.",
+      "parent_text": "Data Center Alpha Operational Shift Incident Logs · Page 1\nData Center Alpha ? Operational Incident Shift Log\nFacility: Ashburn Building 4 | Shift: Night Operations 00:00 - 08:00 UTC\nIncident INC-8821:\n? Incident ID: INC-8821\n? Timestamp: 2026-03-14 04:12 UTC\n? Location: Rack Alpha-7 Power Distribution Unit (PDU)\n? Root Cause: A faulty circuit breaker tripped under unexpected thermal overload during peak batch\nworkloads.\n? Impact: Redundant PDU secondary feed took over load immediately. Zero server downtime.\n? Resolution Duration: Resolved in 42 minutes by replacing breaker unit.\nIncident INC-9943:\n? Incident ID: INC-9943\n? Timestamp: 2026-03-18 11:30 UTC\n? Location: Top-of-Rack Switch Leaf-04\n? Root Cause: Top-of-rack network switch firmware crashed due to a memory leak in the internal BGP\nrouting daemon.\n? Resolution: Switch failover completed automatically; secondary spine rebooted and cleared buffer in 18\nminutes.\nData Center Alpha Scanned Emergency Incident Report - Page 2. Incident ID: INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:5",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "scanned_operations_log.pdf::parent_1",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 2-3]",
+      "text": "INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop. Mitigation Actions: Emergency valve bypass engaged and auxiliary chillers activated. Primary Shift Technician: Lead Tech Marcus Vance.",
+      "parent_text": "INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop. Mitigation Actions: Emergency valve bypass engaged and auxiliary chillers activated. Primary Shift Technician: Lead Tech Marcus Vance.\nData Center Alpha Operational Shift Incident Logs · Summary (Page 3)\nSection 3.1: Monthly Operations Metrics and Uptime Performance\nDuring the Q1 operational cycle, Data Center Alpha maintained an annualized infrastructure uptime of\n99.982% across all 1,024 compute racks. Total unbudgeted power draw anomalies accounted for less\nthan 1.4 hours of auxiliary diesel generator engagement.\nSection 3.2: Cooling System Power Usage Effectiveness (PUE)\nThe liquid cooling infrastructure achieved an average Power Usage Effectiveness (PUE) of 1.14 across\nhigh-density GPU racks, representing an 18% thermal efficiency improvement over legacy forced-air\ncooling designs.\nSection 3.3: Sign-Off and Executive Endorsement\nAll incident remediation records and root cause analyses were reviewed and certified by Operations\nDirector Sarah Jenkins.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:6",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "scanned_operations_log.pdf::parent_1",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 2-3]",
+      "text": "Primary Shift Technician: Lead Tech Marcus Vance.\nData Center Alpha Operational Shift Incident Logs · Summary (Page 3)\nSection 3.1: Monthly Operations Metrics and Uptime Performance\nDuring the Q1 operational cycle, Data Center Alpha maintained an annualized infrastructure uptime of\n99.982% across",
+      "parent_text": "INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop. Mitigation Actions: Emergency valve bypass engaged and auxiliary chillers activated. Primary Shift Technician: Lead Tech Marcus Vance.\nData Center Alpha Operational Shift Incident Logs · Summary (Page 3)\nSection 3.1: Monthly Operations Metrics and Uptime Performance\nDuring the Q1 operational cycle, Data Center Alpha maintained an annualized infrastructure uptime of\n99.982% across all 1,024 compute racks. Total unbudgeted power draw anomalies accounted for less\nthan 1.4 hours of auxiliary diesel generator engagement.\nSection 3.2: Cooling System Power Usage Effectiveness (PUE)\nThe liquid cooling infrastructure achieved an average Power Usage Effectiveness (PUE) of 1.14 across\nhigh-density GPU racks, representing an 18% thermal efficiency improvement over legacy forced-air\ncooling designs.\nSection 3.3: Sign-Off and Executive Endorsement\nAll incident remediation records and root cause analyses were reviewed and certified by Operations\nDirector Sarah Jenkins.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:7",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "scanned_operations_log.pdf::parent_1",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 2-3]",
+      "text": "infrastructure uptime of\n99.982% across all 1,024 compute racks. Total unbudgeted power draw anomalies accounted for less\nthan 1.4 hours of auxiliary diesel generator engagement.",
+      "parent_text": "INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop. Mitigation Actions: Emergency valve bypass engaged and auxiliary chillers activated. Primary Shift Technician: Lead Tech Marcus Vance.\nData Center Alpha Operational Shift Incident Logs · Summary (Page 3)\nSection 3.1: Monthly Operations Metrics and Uptime Performance\nDuring the Q1 operational cycle, Data Center Alpha maintained an annualized infrastructure uptime of\n99.982% across all 1,024 compute racks. Total unbudgeted power draw anomalies accounted for less\nthan 1.4 hours of auxiliary diesel generator engagement.\nSection 3.2: Cooling System Power Usage Effectiveness (PUE)\nThe liquid cooling infrastructure achieved an average Power Usage Effectiveness (PUE) of 1.14 across\nhigh-density GPU racks, representing an 18% thermal efficiency improvement over legacy forced-air\ncooling designs.\nSection 3.3: Sign-Off and Executive Endorsement\nAll incident remediation records and root cause analyses were reviewed and certified by Operations\nDirector Sarah Jenkins.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:8",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "scanned_operations_log.pdf::parent_1",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 2-3]",
+      "text": "hours of auxiliary diesel generator engagement.\nSection 3.2: Cooling System Power Usage Effectiveness (PUE)\nThe liquid cooling infrastructure achieved an average Power Usage Effectiveness (PUE) of 1.14 across\nhigh-density GPU racks, representing an 18% thermal efficiency improvement over legacy",
+      "parent_text": "INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop. Mitigation Actions: Emergency valve bypass engaged and auxiliary chillers activated. Primary Shift Technician: Lead Tech Marcus Vance.\nData Center Alpha Operational Shift Incident Logs · Summary (Page 3)\nSection 3.1: Monthly Operations Metrics and Uptime Performance\nDuring the Q1 operational cycle, Data Center Alpha maintained an annualized infrastructure uptime of\n99.982% across all 1,024 compute racks. Total unbudgeted power draw anomalies accounted for less\nthan 1.4 hours of auxiliary diesel generator engagement.\nSection 3.2: Cooling System Power Usage Effectiveness (PUE)\nThe liquid cooling infrastructure achieved an average Power Usage Effectiveness (PUE) of 1.14 across\nhigh-density GPU racks, representing an 18% thermal efficiency improvement over legacy forced-air\ncooling designs.\nSection 3.3: Sign-Off and Executive Endorsement\nAll incident remediation records and root cause analyses were reviewed and certified by Operations\nDirector Sarah Jenkins.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "d6d214cbc198:9",
+      "pdf": "scanned_operations_log.pdf",
+      "file_hash": "d6d214cbc198d1dd52ce75eecbc1cd68198aa845a3a64d8222e3659ae7bcae82",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "scanned_operations_log.pdf::parent_1",
+      "contextual_header": "[Document: scanned_operations_log.pdf | Page: 2-3]",
+      "text": "an 18% thermal efficiency improvement over legacy forced-air\ncooling designs.\nSection 3.3: Sign-Off and Executive Endorsement\nAll incident remediation records and root cause analyses were reviewed and certified by Operations\nDirector Sarah Jenkins.",
+      "parent_text": "INC-7712 | Timestamp: 2026-03-22 18:45 UTC. Affected Unit: Rack Delta-12 High Density Compute. Root Cause: Coolant leak in secondary manifold loop. Mitigation Actions: Emergency valve bypass engaged and auxiliary chillers activated. Primary Shift Technician: Lead Tech Marcus Vance.\nData Center Alpha Operational Shift Incident Logs · Summary (Page 3)\nSection 3.1: Monthly Operations Metrics and Uptime Performance\nDuring the Q1 operational cycle, Data Center Alpha maintained an annualized infrastructure uptime of\n99.982% across all 1,024 compute racks. Total unbudgeted power draw anomalies accounted for less\nthan 1.4 hours of auxiliary diesel generator engagement.\nSection 3.2: Cooling System Power Usage Effectiveness (PUE)\nThe liquid cooling infrastructure achieved an average Power Usage Effectiveness (PUE) of 1.14 across\nhigh-density GPU racks, representing an 18% thermal efficiency improvement over legacy forced-air\ncooling designs.\nSection 3.3: Sign-Off and Executive Endorsement\nAll incident remediation records and root cause analyses were reviewed and certified by Operations\nDirector Sarah Jenkins.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:0",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "tech_manual.pdf::parent_0",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1]",
+      "text": "AetherDB Distributed Cluster Administration Guide v3.4 · Architecture (Page 1)\nSection 1.1: Distributed Consensus & Network Topology\nAetherDB v3.4 is an enterprise-grade distributed key-value and vector database engine.",
+      "parent_text": "AetherDB Distributed Cluster Administration Guide v3.4 · Architecture (Page 1)\nSection 1.1: Distributed Consensus & Network Topology\nAetherDB v3.4 is an enterprise-grade distributed key-value and vector database engine. The cluster\noperates on a Raft consensus gossip protocol across 3 to 7 nodes per regional zone. Client RPC\napplications connect exclusively to Port 9092 for read and write operations. Inter-node consensus, leader\nelection, and log replication communicate over Port 9093. Cluster telemetry, health probes, and\nPrometheus metrics are exposed via HTTP on Port 8080.\nSection 1.2: Quorum Mechanics & Fault Tolerance\nCluster write consensus requires a strict majority quorum formulated as (N / 2) + 1 active nodes, where N\nrepresents the total configured cluster voting membership. For a 5-node cluster, a quorum of 3 nodes is\nmandatory to commit any write transaction to the write-ahead log (WAL). If two nodes fail, the cluster\ncontinues operating seamlessly. If three nodes fail, the cluster enters read-only protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:1",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "tech_manual.pdf::parent_0",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1]",
+      "text": "distributed key-value and vector database engine. The cluster\noperates on a Raft consensus gossip protocol across 3 to 7 nodes per regional zone. Client RPC\napplications connect exclusively to Port 9092 for read and write operations.",
+      "parent_text": "AetherDB Distributed Cluster Administration Guide v3.4 · Architecture (Page 1)\nSection 1.1: Distributed Consensus & Network Topology\nAetherDB v3.4 is an enterprise-grade distributed key-value and vector database engine. The cluster\noperates on a Raft consensus gossip protocol across 3 to 7 nodes per regional zone. Client RPC\napplications connect exclusively to Port 9092 for read and write operations. Inter-node consensus, leader\nelection, and log replication communicate over Port 9093. Cluster telemetry, health probes, and\nPrometheus metrics are exposed via HTTP on Port 8080.\nSection 1.2: Quorum Mechanics & Fault Tolerance\nCluster write consensus requires a strict majority quorum formulated as (N / 2) + 1 active nodes, where N\nrepresents the total configured cluster voting membership. For a 5-node cluster, a quorum of 3 nodes is\nmandatory to commit any write transaction to the write-ahead log (WAL). If two nodes fail, the cluster\ncontinues operating seamlessly. If three nodes fail, the cluster enters read-only protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:2",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "tech_manual.pdf::parent_0",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1]",
+      "text": "to Port 9092 for read and write operations. Inter-node consensus, leader\nelection, and log replication communicate over Port 9093. Cluster telemetry, health probes, and\nPrometheus metrics are exposed via HTTP on Port 8080.",
+      "parent_text": "AetherDB Distributed Cluster Administration Guide v3.4 · Architecture (Page 1)\nSection 1.1: Distributed Consensus & Network Topology\nAetherDB v3.4 is an enterprise-grade distributed key-value and vector database engine. The cluster\noperates on a Raft consensus gossip protocol across 3 to 7 nodes per regional zone. Client RPC\napplications connect exclusively to Port 9092 for read and write operations. Inter-node consensus, leader\nelection, and log replication communicate over Port 9093. Cluster telemetry, health probes, and\nPrometheus metrics are exposed via HTTP on Port 8080.\nSection 1.2: Quorum Mechanics & Fault Tolerance\nCluster write consensus requires a strict majority quorum formulated as (N / 2) + 1 active nodes, where N\nrepresents the total configured cluster voting membership. For a 5-node cluster, a quorum of 3 nodes is\nmandatory to commit any write transaction to the write-ahead log (WAL). If two nodes fail, the cluster\ncontinues operating seamlessly. If three nodes fail, the cluster enters read-only protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:3",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "tech_manual.pdf::parent_0",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1]",
+      "text": "metrics are exposed via HTTP on Port 8080.\nSection 1.2: Quorum Mechanics & Fault Tolerance\nCluster write consensus requires a strict majority quorum formulated as (N / 2) + 1 active nodes, where N\nrepresents the total configured cluster voting membership.",
+      "parent_text": "AetherDB Distributed Cluster Administration Guide v3.4 · Architecture (Page 1)\nSection 1.1: Distributed Consensus & Network Topology\nAetherDB v3.4 is an enterprise-grade distributed key-value and vector database engine. The cluster\noperates on a Raft consensus gossip protocol across 3 to 7 nodes per regional zone. Client RPC\napplications connect exclusively to Port 9092 for read and write operations. Inter-node consensus, leader\nelection, and log replication communicate over Port 9093. Cluster telemetry, health probes, and\nPrometheus metrics are exposed via HTTP on Port 8080.\nSection 1.2: Quorum Mechanics & Fault Tolerance\nCluster write consensus requires a strict majority quorum formulated as (N / 2) + 1 active nodes, where N\nrepresents the total configured cluster voting membership. For a 5-node cluster, a quorum of 3 nodes is\nmandatory to commit any write transaction to the write-ahead log (WAL). If two nodes fail, the cluster\ncontinues operating seamlessly. If three nodes fail, the cluster enters read-only protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:4",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "tech_manual.pdf::parent_0",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1]",
+      "text": "the total configured cluster voting membership. For a 5-node cluster, a quorum of 3 nodes is\nmandatory to commit any write transaction to the write-ahead log (WAL). If two nodes fail, the cluster\ncontinues operating seamlessly. If three nodes fail, the cluster enters read-only protective mode.",
+      "parent_text": "AetherDB Distributed Cluster Administration Guide v3.4 · Architecture (Page 1)\nSection 1.1: Distributed Consensus & Network Topology\nAetherDB v3.4 is an enterprise-grade distributed key-value and vector database engine. The cluster\noperates on a Raft consensus gossip protocol across 3 to 7 nodes per regional zone. Client RPC\napplications connect exclusively to Port 9092 for read and write operations. Inter-node consensus, leader\nelection, and log replication communicate over Port 9093. Cluster telemetry, health probes, and\nPrometheus metrics are exposed via HTTP on Port 8080.\nSection 1.2: Quorum Mechanics & Fault Tolerance\nCluster write consensus requires a strict majority quorum formulated as (N / 2) + 1 active nodes, where N\nrepresents the total configured cluster voting membership. For a 5-node cluster, a quorum of 3 nodes is\nmandatory to commit any write transaction to the write-ahead log (WAL). If two nodes fail, the cluster\ncontinues operating seamlessly. If three nodes fail, the cluster enters read-only protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:5",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 1,
+      "parent_id": "tech_manual.pdf::parent_0",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1]",
+      "text": "the cluster enters read-only protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate.",
+      "parent_text": "AetherDB Distributed Cluster Administration Guide v3.4 · Architecture (Page 1)\nSection 1.1: Distributed Consensus & Network Topology\nAetherDB v3.4 is an enterprise-grade distributed key-value and vector database engine. The cluster\noperates on a Raft consensus gossip protocol across 3 to 7 nodes per regional zone. Client RPC\napplications connect exclusively to Port 9092 for read and write operations. Inter-node consensus, leader\nelection, and log replication communicate over Port 9093. Cluster telemetry, health probes, and\nPrometheus metrics are exposed via HTTP on Port 8080.\nSection 1.2: Quorum Mechanics & Fault Tolerance\nCluster write consensus requires a strict majority quorum formulated as (N / 2) + 1 active nodes, where N\nrepresents the total configured cluster voting membership. For a 5-node cluster, a quorum of 3 nodes is\nmandatory to commit any write transaction to the write-ahead log (WAL). If two nodes fail, the cluster\ncontinues operating seamlessly. If three nodes fail, the cluster enters read-only protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:6",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "tech_manual.pdf::parent_1",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1-2]",
+      "text": "protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate. A heartbeat frequency\nmaintains leader authority across the peer group.",
+      "parent_text": "protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate. A heartbeat frequency\nmaintains leader authority across the peer group. If the leader fails to emit heartbeats, an election timer\ntriggers candidate state transition and voting rounds begin immediately.\nAetherDB Distributed Cluster Administration Guide v3.4 · Configuration (Page 2)\nSection 2.2: Memory Allocation Guidelines\nAetherDB recommends reserving 65% of available system RAM for the unified block cache. Vector index\nsegments are memory-mapped directly from NVMe storage with asynchronous cache prefetching. Setting\n--compaction-threshold-mb=512 prevents disk read amplification while bounding write stalls under 15ms.\nSection 2.3: Storage Engine Topology\nData is organized hierarchically into write-ahead logs (WAL), in-memory MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:7",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "tech_manual.pdf::parent_1",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1-2]",
+      "text": "maintains leader authority across the peer group. If the leader fails to emit heartbeats, an election timer\ntriggers candidate state transition and voting rounds begin immediately.",
+      "parent_text": "protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate. A heartbeat frequency\nmaintains leader authority across the peer group. If the leader fails to emit heartbeats, an election timer\ntriggers candidate state transition and voting rounds begin immediately.\nAetherDB Distributed Cluster Administration Guide v3.4 · Configuration (Page 2)\nSection 2.2: Memory Allocation Guidelines\nAetherDB recommends reserving 65% of available system RAM for the unified block cache. Vector index\nsegments are memory-mapped directly from NVMe storage with asynchronous cache prefetching. Setting\n--compaction-threshold-mb=512 prevents disk read amplification while bounding write stalls under 15ms.\nSection 2.3: Storage Engine Topology\nData is organized hierarchically into write-ahead logs (WAL), in-memory MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:8",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "tech_manual.pdf::parent_1",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1-2]",
+      "text": "transition and voting rounds begin immediately.\nAetherDB Distributed Cluster Administration Guide v3.4 · Configuration (Page 2)\nSection 2.2: Memory Allocation Guidelines\nAetherDB recommends reserving 65% of available system RAM for the unified block cache.",
+      "parent_text": "protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate. A heartbeat frequency\nmaintains leader authority across the peer group. If the leader fails to emit heartbeats, an election timer\ntriggers candidate state transition and voting rounds begin immediately.\nAetherDB Distributed Cluster Administration Guide v3.4 · Configuration (Page 2)\nSection 2.2: Memory Allocation Guidelines\nAetherDB recommends reserving 65% of available system RAM for the unified block cache. Vector index\nsegments are memory-mapped directly from NVMe storage with asynchronous cache prefetching. Setting\n--compaction-threshold-mb=512 prevents disk read amplification while bounding write stalls under 15ms.\nSection 2.3: Storage Engine Topology\nData is organized hierarchically into write-ahead logs (WAL), in-memory MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:9",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "tech_manual.pdf::parent_1",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1-2]",
+      "text": "available system RAM for the unified block cache. Vector index\nsegments are memory-mapped directly from NVMe storage with asynchronous cache prefetching. Setting\n--compaction-threshold-mb=512 prevents disk read amplification while bounding write stalls under 15ms.",
+      "parent_text": "protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate. A heartbeat frequency\nmaintains leader authority across the peer group. If the leader fails to emit heartbeats, an election timer\ntriggers candidate state transition and voting rounds begin immediately.\nAetherDB Distributed Cluster Administration Guide v3.4 · Configuration (Page 2)\nSection 2.2: Memory Allocation Guidelines\nAetherDB recommends reserving 65% of available system RAM for the unified block cache. Vector index\nsegments are memory-mapped directly from NVMe storage with asynchronous cache prefetching. Setting\n--compaction-threshold-mb=512 prevents disk read amplification while bounding write stalls under 15ms.\nSection 2.3: Storage Engine Topology\nData is organized hierarchically into write-ahead logs (WAL), in-memory MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:10",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 1,
+      "page_end": 2,
+      "parent_id": "tech_manual.pdf::parent_1",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 1-2]",
+      "text": "while bounding write stalls under 15ms.\nSection 2.3: Storage Engine Topology\nData is organized hierarchically into write-ahead logs (WAL), in-memory MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.",
+      "parent_text": "protective mode.\nSection 1.3: Node Roles & State Transitions\nNodes transition through three discrete states: Leader, Follower, and Candidate. A heartbeat frequency\nmaintains leader authority across the peer group. If the leader fails to emit heartbeats, an election timer\ntriggers candidate state transition and voting rounds begin immediately.\nAetherDB Distributed Cluster Administration Guide v3.4 · Configuration (Page 2)\nSection 2.2: Memory Allocation Guidelines\nAetherDB recommends reserving 65% of available system RAM for the unified block cache. Vector index\nsegments are memory-mapped directly from NVMe storage with asynchronous cache prefetching. Setting\n--compaction-threshold-mb=512 prevents disk read amplification while bounding write stalls under 15ms.\nSection 2.3: Storage Engine Topology\nData is organized hierarchically into write-ahead logs (WAL), in-memory MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:11",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "tech_manual.pdf::parent_2",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 2-3]",
+      "text": "MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.",
+      "parent_text": "MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.\nAetherDB Distributed Cluster Administration Guide v3.4 · Diagnostics (Page 3)\nSection 3.1: Critical Error Codes and Recovery Playbooks\nThe cluster telemetry subsystem emits standardized alphanumeric error codes when operational\nanomalies arise:\nError Code ERR_BUFFER_OVERFLOW_0x7A:\nIndicates that the inbound socket buffer exceeded the 64MB queue capacity during an unexpected traffic\nsurge. Diagnostic procedure: Verify connection pooling metrics and increase --rx-buffer-mb=128 or scale\nout client worker nodes.\nError Code ERR_RAFT_SPLIT_BRAIN_0x9F:\nSignals that multiple leaders were concurrently detected due to an asymmetrical network partition across\nWAN links. Diagnostic procedure: Check firewall rules on Port 9093, isolate the minority partition, and\nrestart isolated nodes.\nError Code ERR_TLS_CERT_EXPIRED_0x3C:\nOccurs when inter-node mutual TLS certificate validation fails due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:12",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "tech_manual.pdf::parent_2",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 2-3]",
+      "text": "compaction cycles to\nreclaim disk blocks.\nAetherDB Distributed Cluster Administration Guide v3.4 · Diagnostics (Page 3)\nSection 3.1: Critical Error Codes and Recovery Playbooks\nThe cluster telemetry subsystem emits standardized alphanumeric error codes when operational\nanomalies arise:\nError Code",
+      "parent_text": "MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.\nAetherDB Distributed Cluster Administration Guide v3.4 · Diagnostics (Page 3)\nSection 3.1: Critical Error Codes and Recovery Playbooks\nThe cluster telemetry subsystem emits standardized alphanumeric error codes when operational\nanomalies arise:\nError Code ERR_BUFFER_OVERFLOW_0x7A:\nIndicates that the inbound socket buffer exceeded the 64MB queue capacity during an unexpected traffic\nsurge. Diagnostic procedure: Verify connection pooling metrics and increase --rx-buffer-mb=128 or scale\nout client worker nodes.\nError Code ERR_RAFT_SPLIT_BRAIN_0x9F:\nSignals that multiple leaders were concurrently detected due to an asymmetrical network partition across\nWAN links. Diagnostic procedure: Check firewall rules on Port 9093, isolate the minority partition, and\nrestart isolated nodes.\nError Code ERR_TLS_CERT_EXPIRED_0x3C:\nOccurs when inter-node mutual TLS certificate validation fails due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:13",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "tech_manual.pdf::parent_2",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 2-3]",
+      "text": "when operational\nanomalies arise:\nError Code ERR_BUFFER_OVERFLOW_0x7A:\nIndicates that the inbound socket buffer exceeded the 64MB queue capacity during an unexpected traffic\nsurge.",
+      "parent_text": "MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.\nAetherDB Distributed Cluster Administration Guide v3.4 · Diagnostics (Page 3)\nSection 3.1: Critical Error Codes and Recovery Playbooks\nThe cluster telemetry subsystem emits standardized alphanumeric error codes when operational\nanomalies arise:\nError Code ERR_BUFFER_OVERFLOW_0x7A:\nIndicates that the inbound socket buffer exceeded the 64MB queue capacity during an unexpected traffic\nsurge. Diagnostic procedure: Verify connection pooling metrics and increase --rx-buffer-mb=128 or scale\nout client worker nodes.\nError Code ERR_RAFT_SPLIT_BRAIN_0x9F:\nSignals that multiple leaders were concurrently detected due to an asymmetrical network partition across\nWAN links. Diagnostic procedure: Check firewall rules on Port 9093, isolate the minority partition, and\nrestart isolated nodes.\nError Code ERR_TLS_CERT_EXPIRED_0x3C:\nOccurs when inter-node mutual TLS certificate validation fails due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:14",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "tech_manual.pdf::parent_2",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 2-3]",
+      "text": "capacity during an unexpected traffic\nsurge. Diagnostic procedure: Verify connection pooling metrics and increase --rx-buffer-mb=128 or scale\nout client worker nodes.",
+      "parent_text": "MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.\nAetherDB Distributed Cluster Administration Guide v3.4 · Diagnostics (Page 3)\nSection 3.1: Critical Error Codes and Recovery Playbooks\nThe cluster telemetry subsystem emits standardized alphanumeric error codes when operational\nanomalies arise:\nError Code ERR_BUFFER_OVERFLOW_0x7A:\nIndicates that the inbound socket buffer exceeded the 64MB queue capacity during an unexpected traffic\nsurge. Diagnostic procedure: Verify connection pooling metrics and increase --rx-buffer-mb=128 or scale\nout client worker nodes.\nError Code ERR_RAFT_SPLIT_BRAIN_0x9F:\nSignals that multiple leaders were concurrently detected due to an asymmetrical network partition across\nWAN links. Diagnostic procedure: Check firewall rules on Port 9093, isolate the minority partition, and\nrestart isolated nodes.\nError Code ERR_TLS_CERT_EXPIRED_0x3C:\nOccurs when inter-node mutual TLS certificate validation fails due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:15",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "tech_manual.pdf::parent_2",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 2-3]",
+      "text": "or scale\nout client worker nodes.\nError Code ERR_RAFT_SPLIT_BRAIN_0x9F:\nSignals that multiple leaders were concurrently detected due to an asymmetrical network partition across\nWAN links.",
+      "parent_text": "MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.\nAetherDB Distributed Cluster Administration Guide v3.4 · Diagnostics (Page 3)\nSection 3.1: Critical Error Codes and Recovery Playbooks\nThe cluster telemetry subsystem emits standardized alphanumeric error codes when operational\nanomalies arise:\nError Code ERR_BUFFER_OVERFLOW_0x7A:\nIndicates that the inbound socket buffer exceeded the 64MB queue capacity during an unexpected traffic\nsurge. Diagnostic procedure: Verify connection pooling metrics and increase --rx-buffer-mb=128 or scale\nout client worker nodes.\nError Code ERR_RAFT_SPLIT_BRAIN_0x9F:\nSignals that multiple leaders were concurrently detected due to an asymmetrical network partition across\nWAN links. Diagnostic procedure: Check firewall rules on Port 9093, isolate the minority partition, and\nrestart isolated nodes.\nError Code ERR_TLS_CERT_EXPIRED_0x3C:\nOccurs when inter-node mutual TLS certificate validation fails due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:16",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "tech_manual.pdf::parent_2",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 2-3]",
+      "text": "asymmetrical network partition across\nWAN links. Diagnostic procedure: Check firewall rules on Port 9093, isolate the minority partition, and\nrestart isolated nodes.\nError Code ERR_TLS_CERT_EXPIRED_0x3C:\nOccurs when inter-node mutual TLS certificate validation fails due to certificate expiration.",
+      "parent_text": "MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.\nAetherDB Distributed Cluster Administration Guide v3.4 · Diagnostics (Page 3)\nSection 3.1: Critical Error Codes and Recovery Playbooks\nThe cluster telemetry subsystem emits standardized alphanumeric error codes when operational\nanomalies arise:\nError Code ERR_BUFFER_OVERFLOW_0x7A:\nIndicates that the inbound socket buffer exceeded the 64MB queue capacity during an unexpected traffic\nsurge. Diagnostic procedure: Verify connection pooling metrics and increase --rx-buffer-mb=128 or scale\nout client worker nodes.\nError Code ERR_RAFT_SPLIT_BRAIN_0x9F:\nSignals that multiple leaders were concurrently detected due to an asymmetrical network partition across\nWAN links. Diagnostic procedure: Check firewall rules on Port 9093, isolate the minority partition, and\nrestart isolated nodes.\nError Code ERR_TLS_CERT_EXPIRED_0x3C:\nOccurs when inter-node mutual TLS certificate validation fails due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:17",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 2,
+      "page_end": 3,
+      "parent_id": "tech_manual.pdf::parent_2",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 2-3]",
+      "text": "validation fails due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.",
+      "parent_text": "MemTables, and immutable\nLevel-0 to Level-4 SSTables. Periodic tombstone pruning runs during off-peak compaction cycles to\nreclaim disk blocks.\nAetherDB Distributed Cluster Administration Guide v3.4 · Diagnostics (Page 3)\nSection 3.1: Critical Error Codes and Recovery Playbooks\nThe cluster telemetry subsystem emits standardized alphanumeric error codes when operational\nanomalies arise:\nError Code ERR_BUFFER_OVERFLOW_0x7A:\nIndicates that the inbound socket buffer exceeded the 64MB queue capacity during an unexpected traffic\nsurge. Diagnostic procedure: Verify connection pooling metrics and increase --rx-buffer-mb=128 or scale\nout client worker nodes.\nError Code ERR_RAFT_SPLIT_BRAIN_0x9F:\nSignals that multiple leaders were concurrently detected due to an asymmetrical network partition across\nWAN links. Diagnostic procedure: Check firewall rules on Port 9093, isolate the minority partition, and\nrestart isolated nodes.\nError Code ERR_TLS_CERT_EXPIRED_0x3C:\nOccurs when inter-node mutual TLS certificate validation fails due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:18",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "tech_manual.pdf::parent_3",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 3-4]",
+      "text": "due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.\nError Code ERR_DISK_IO_STALL_0x11:\nFires when WAL sync latency exceeds 500ms for 3 consecutive sync cycles.",
+      "parent_text": "due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.\nError Code ERR_DISK_IO_STALL_0x11:\nFires when WAL sync latency exceeds 500ms for 3 consecutive sync cycles. Diagnostic procedure: Check\nunderlying NVMe IOPS provisioning and inspect system kernel dmesg for storage bus throttling.\nAetherDB Distributed Cluster Administration Guide v3.4 · Disaster Recovery (Page 4)\nSection 4.1: Automated Failover Protocols\nAutomatic leader failover initiates within 750ms when a Raft leader misses 3 consecutive heartbeat\nintervals (3 * 250ms). The candidate node with the most up-to-date log index receives affirmative votes\nfrom remaining quorum members and assumes the leader role without dropping in-flight client read\nrequests.\nSection 4.2: Recovery Point Objective (RPO) and Recovery Time Objective (RTO)\nWhen configured in synchronous replication mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon single-node or zone failure.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:19",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "tech_manual.pdf::parent_3",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 3-4]",
+      "text": "exceeds 500ms for 3 consecutive sync cycles. Diagnostic procedure: Check\nunderlying NVMe IOPS provisioning and inspect system kernel dmesg for storage bus throttling.",
+      "parent_text": "due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.\nError Code ERR_DISK_IO_STALL_0x11:\nFires when WAL sync latency exceeds 500ms for 3 consecutive sync cycles. Diagnostic procedure: Check\nunderlying NVMe IOPS provisioning and inspect system kernel dmesg for storage bus throttling.\nAetherDB Distributed Cluster Administration Guide v3.4 · Disaster Recovery (Page 4)\nSection 4.1: Automated Failover Protocols\nAutomatic leader failover initiates within 750ms when a Raft leader misses 3 consecutive heartbeat\nintervals (3 * 250ms). The candidate node with the most up-to-date log index receives affirmative votes\nfrom remaining quorum members and assumes the leader role without dropping in-flight client read\nrequests.\nSection 4.2: Recovery Point Objective (RPO) and Recovery Time Objective (RTO)\nWhen configured in synchronous replication mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon single-node or zone failure.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:20",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "tech_manual.pdf::parent_3",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 3-4]",
+      "text": "system kernel dmesg for storage bus throttling.\nAetherDB Distributed Cluster Administration Guide v3.4 · Disaster Recovery (Page 4)\nSection 4.1: Automated Failover Protocols\nAutomatic leader failover initiates within 750ms when a Raft leader misses 3 consecutive heartbeat\nintervals (3 * 250ms).",
+      "parent_text": "due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.\nError Code ERR_DISK_IO_STALL_0x11:\nFires when WAL sync latency exceeds 500ms for 3 consecutive sync cycles. Diagnostic procedure: Check\nunderlying NVMe IOPS provisioning and inspect system kernel dmesg for storage bus throttling.\nAetherDB Distributed Cluster Administration Guide v3.4 · Disaster Recovery (Page 4)\nSection 4.1: Automated Failover Protocols\nAutomatic leader failover initiates within 750ms when a Raft leader misses 3 consecutive heartbeat\nintervals (3 * 250ms). The candidate node with the most up-to-date log index receives affirmative votes\nfrom remaining quorum members and assumes the leader role without dropping in-flight client read\nrequests.\nSection 4.2: Recovery Point Objective (RPO) and Recovery Time Objective (RTO)\nWhen configured in synchronous replication mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon single-node or zone failure.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:21",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "tech_manual.pdf::parent_3",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 3-4]",
+      "text": "3 consecutive heartbeat\nintervals (3 * 250ms). The candidate node with the most up-to-date log index receives affirmative votes\nfrom remaining quorum members and assumes the leader role without dropping in-flight client read\nrequests.",
+      "parent_text": "due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.\nError Code ERR_DISK_IO_STALL_0x11:\nFires when WAL sync latency exceeds 500ms for 3 consecutive sync cycles. Diagnostic procedure: Check\nunderlying NVMe IOPS provisioning and inspect system kernel dmesg for storage bus throttling.\nAetherDB Distributed Cluster Administration Guide v3.4 · Disaster Recovery (Page 4)\nSection 4.1: Automated Failover Protocols\nAutomatic leader failover initiates within 750ms when a Raft leader misses 3 consecutive heartbeat\nintervals (3 * 250ms). The candidate node with the most up-to-date log index receives affirmative votes\nfrom remaining quorum members and assumes the leader role without dropping in-flight client read\nrequests.\nSection 4.2: Recovery Point Objective (RPO) and Recovery Time Objective (RTO)\nWhen configured in synchronous replication mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon single-node or zone failure.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:22",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "tech_manual.pdf::parent_3",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 3-4]",
+      "text": "without dropping in-flight client read\nrequests.\nSection 4.2: Recovery Point Objective (RPO) and Recovery Time Objective (RTO)\nWhen configured in synchronous replication mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon",
+      "parent_text": "due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.\nError Code ERR_DISK_IO_STALL_0x11:\nFires when WAL sync latency exceeds 500ms for 3 consecutive sync cycles. Diagnostic procedure: Check\nunderlying NVMe IOPS provisioning and inspect system kernel dmesg for storage bus throttling.\nAetherDB Distributed Cluster Administration Guide v3.4 · Disaster Recovery (Page 4)\nSection 4.1: Automated Failover Protocols\nAutomatic leader failover initiates within 750ms when a Raft leader misses 3 consecutive heartbeat\nintervals (3 * 250ms). The candidate node with the most up-to-date log index receives affirmative votes\nfrom remaining quorum members and assumes the leader role without dropping in-flight client read\nrequests.\nSection 4.2: Recovery Point Objective (RPO) and Recovery Time Objective (RTO)\nWhen configured in synchronous replication mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon single-node or zone failure.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:23",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 3,
+      "page_end": 4,
+      "parent_id": "tech_manual.pdf::parent_3",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 3-4]",
+      "text": "(RPO) of zero, meaning zero data loss upon single-node or zone failure.",
+      "parent_text": "due to certificate expiration. Diagnostic\nprocedure: Renew the internal root CA certificate bundle and execute the aetherdb-cert-reload CLI utility.\nError Code ERR_DISK_IO_STALL_0x11:\nFires when WAL sync latency exceeds 500ms for 3 consecutive sync cycles. Diagnostic procedure: Check\nunderlying NVMe IOPS provisioning and inspect system kernel dmesg for storage bus throttling.\nAetherDB Distributed Cluster Administration Guide v3.4 · Disaster Recovery (Page 4)\nSection 4.1: Automated Failover Protocols\nAutomatic leader failover initiates within 750ms when a Raft leader misses 3 consecutive heartbeat\nintervals (3 * 250ms). The candidate node with the most up-to-date log index receives affirmative votes\nfrom remaining quorum members and assumes the leader role without dropping in-flight client read\nrequests.\nSection 4.2: Recovery Point Objective (RPO) and Recovery Time Objective (RTO)\nWhen configured in synchronous replication mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon single-node or zone failure.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:24",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 4,
+      "page_end": 4,
+      "parent_id": "tech_manual.pdf::parent_4",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 4]",
+      "text": "mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon single-node or zone failure. For\ncross-region disaster recovery replication, the system delivers a Recovery Time Objective (RTO) under 15\nseconds.",
+      "parent_text": "mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon single-node or zone failure. For\ncross-region disaster recovery replication, the system delivers a Recovery Time Objective (RTO) under 15\nseconds.\nSection 4.3: Backup and Restore Verification\nDaily backup archives are verified using the aetherdb-verify-snapshot integrity scanner. Encrypted\nsnapshot archives are replicated to offsite object storage and retained for 90 days.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    },
+    {
+      "id": "da8e4f70be95:25",
+      "pdf": "tech_manual.pdf",
+      "file_hash": "da8e4f70be957f7a4f7530de053538297605612b66e36d2c89e61a3b6a3f034a",
+      "page": 4,
+      "page_end": 4,
+      "parent_id": "tech_manual.pdf::parent_4",
+      "contextual_header": "[Document: tech_manual.pdf | Page: 4]",
+      "text": "a Recovery Time Objective (RTO) under 15\nseconds.\nSection 4.3: Backup and Restore Verification\nDaily backup archives are verified using the aetherdb-verify-snapshot integrity scanner. Encrypted\nsnapshot archives are replicated to offsite object storage and retained for 90 days.",
+      "parent_text": "mode (sync_replication=true), AetherDB guarantees a\nRecovery Point Objective (RPO) of zero, meaning zero data loss upon single-node or zone failure. For\ncross-region disaster recovery replication, the system delivers a Recovery Time Objective (RTO) under 15\nseconds.\nSection 4.3: Backup and Restore Verification\nDaily backup archives are verified using the aetherdb-verify-snapshot integrity scanner. Encrypted\nsnapshot archives are replicated to offsite object storage and retained for 90 days.",
+      "org_id": "default_org",
+      "visibility": "ORG",
+      "allowed_roles": [
+        "ADMIN",
+        "MANAGER",
+        "ANALYST",
+        "VIEWER"
+      ]
+    }
+  ]
+}
