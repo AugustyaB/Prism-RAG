@@ -57,6 +57,7 @@ const state = {
   },
   capabilitiesLoaded: false,
   demoIndex: null,
+  demoIndexPromise: null,
   activeQueryAbortController: null,
   isSubmittingQuery: false,
 };
@@ -1180,22 +1181,30 @@ async function loadStaticBenchmarkIndex() {
   if (state.demoIndex && Array.isArray(state.demoIndex.documents)) {
     return state.demoIndex;
   }
-  try {
-    const res = await fetch('demo_benchmark_index.json', { cache: 'no-cache' });
-    if (!res.ok) return { documents: [], chunks: [] };
-    const data = await safeParseJson(res);
-    if (data && Array.isArray(data.documents)) {
-      state.demoIndex = {
-        version: data.version || '3.1.1',
-        documents: data.documents,
-        chunks: Array.isArray(data.chunks) ? data.chunks : [],
-      };
-      return state.demoIndex;
-    }
-  } catch (err) {
-    console.warn('Static benchmark index load error:', err);
+  if (state.demoIndexPromise) {
+    return state.demoIndexPromise;
   }
-  return { documents: [], chunks: [] };
+  state.demoIndexPromise = (async () => {
+    try {
+      const res = await fetch('demo_benchmark_index.json', { cache: 'no-cache' });
+      if (!res.ok) return { documents: [], chunks: [] };
+      const data = await safeParseJson(res);
+      if (data && Array.isArray(data.documents)) {
+        state.demoIndex = {
+          version: data.version || '3.1.1',
+          documents: data.documents,
+          chunks: Array.isArray(data.chunks) ? data.chunks : [],
+        };
+        return state.demoIndex;
+      }
+    } catch (err) {
+      console.warn('Static benchmark index load error:', err);
+    } finally {
+      state.demoIndexPromise = null;
+    }
+    return { documents: [], chunks: [] };
+  })();
+  return state.demoIndexPromise;
 }
 
 function isDocPermittedForUser(doc, user) {
@@ -1734,8 +1743,20 @@ function createQueryErrorCard(message, queryBody) {
 
 const SHOWCASE_STOPWORDS = new Set([
   'the', 'and', 'for', 'are', 'was', 'were', 'with', 'that', 'this', 'from',
-  'what', 'when', 'where', 'which', 'how', 'does', 'can', 'about', 'into', 'your',
+  'what', 'when', 'where', 'which', 'who', 'how', 'does', 'did', 'can', 'could',
+  'would', 'should', 'about', 'into', 'your', 'has', 'have', 'had', 'not',
+  'is', 'of', 'in', 'to', 'on', 'at', 'by', 'as', 'it', 'or', 'an', 'be',
+  'do', 'if', 'so', 'no', 'my', 'we', 'he', 'she', 'they', 'its',
 ]);
+
+function tokenizeShowcaseText(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
 
 async function runStaticShowcaseQuery(queryBody, signal) {
   const t0 = performance.now();
@@ -1770,11 +1791,9 @@ async function runStaticShowcaseQuery(queryBody, signal) {
   }
 
   const permittedFiles = new Set(accessibleDocs.map((d) => d.filename));
-  const rawTerms = String(queryBody.query || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9.\-_ ]+/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 2 && !SHOWCASE_STOPWORDS.has(w));
+  const rawTerms = tokenizeShowcaseText(queryBody.query).filter(
+    (w) => !SHOWCASE_STOPWORDS.has(w) && (w.length >= 3 || /\d/.test(w))
+  );
   const terms = Array.from(new Set(rawTerms));
 
   const scored = [];
@@ -1782,15 +1801,20 @@ async function runStaticShowcaseQuery(queryBody, signal) {
     const candidateChunks = bundle.chunks.filter((c) => permittedFiles.has(c.pdf));
     for (const chunk of candidateChunks) {
       const hay = `${chunk.contextual_header || ''} ${chunk.text || ''}`.toLowerCase();
+      const hayTokens = new Set(tokenizeShowcaseText(hay));
       let matchedWeight = 0;
+      let matchedCount = 0;
       for (const term of terms) {
-        if (hay.includes(term)) {
+        const isWholeMatch = hayTokens.has(term);
+        const isLongCompound = term.length >= 5 && hay.includes(term);
+        if (isWholeMatch || isLongCompound) {
+          matchedCount += 1;
           matchedWeight += term.length >= 5 ? 1.35 : 1.0;
         }
       }
-      if (matchedWeight > 0) {
+      if (matchedCount > 0) {
         const normScore = Math.min(0.98, matchedWeight / Math.max(terms.length * 1.15, 1));
-        scored.push({ chunk, score: normScore });
+        scored.push({ chunk, score: normScore, matchedCount });
       }
     }
     scored.sort((a, b) => b.score - a.score);
@@ -1800,7 +1824,7 @@ async function runStaticShowcaseQuery(queryBody, signal) {
   const topHits = scored.slice(0, 4);
   const topScore = topHits.length > 0 ? topHits[0].score : 0.0;
 
-  if (topHits.length === 0 || topScore < 0.2) {
+  if (topHits.length === 0 || topScore < 0.25) {
     const out = {
       answer: 'I cannot answer this based on the provided documents. No matching showcase excerpts met threshold.',
       citations: [],
@@ -1819,7 +1843,7 @@ async function runStaticShowcaseQuery(queryBody, signal) {
         estimated_cost_usd: 0,
       },
       reasoning_trace: [
-        { step: 'crag', title: 'Static Showcase Abstention Gate', detail: `Top score ${topScore.toFixed(3)} below threshold 0.200.` },
+        { step: 'crag', title: 'Static Showcase Abstention Gate', detail: `Top score ${topScore.toFixed(3)} below threshold 0.250.` },
       ],
     };
     renderQueryResponse(out);

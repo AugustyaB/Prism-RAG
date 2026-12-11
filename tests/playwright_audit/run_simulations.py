@@ -318,24 +318,32 @@ def run_mode_a_vercel_mirror(playwright: Any) -> dict[str, Any]:
             "el => el.classList.contains('disabled') && getComputedStyle(el).pointerEvents === 'none'"
         ), "Upload dropzone should be visually and interactively locked in showcase mode"
 
-        # Verify BM25 demo query works and produces citations + extractive badge
+        # Verify grounded showcase query works and produces citations + extractive badge
         chat_input = page.locator("#query-input")
-        chat_input.fill("What is BM25+ saturation?")
+        chat_input.fill("What is the quorum formula in AetherDB?")
         page.locator("#send-btn").click()
         page.wait_for_selector(".msg.msg-ai", timeout=8000)
         assistant_msg = page.locator(".msg.msg-ai").last
-        assert len(assistant_msg.inner_text().strip()) > 20, "BM25 demo query produced empty answer"
+        assert "quorum" in assistant_msg.inner_text().lower(), "Grounded showcase query missed quorum context"
         assert page.locator(".msg.msg-ai .citation-chip, .msg.msg-ai .citations").count() >= 1, (
-            "Expected citations on BM25 showcase answer"
+            "Expected citations on grounded showcase answer"
         )
 
-        # Verify abstention on out-of-domain query
-        chat_input.fill("xyzzy_nonexistent_quantum_banana_99999")
-        page.locator("#send-btn").click()
-        page.wait_for_selector(".abstention-banner", timeout=5000)
-        assert "LOW_CONFIDENCE" in page.locator(".abstention-banner").last.inner_text(), (
-            "Expected LOW_CONFIDENCE abstention banner in static showcase"
-        )
+        # Verify abstention on both synthetic and natural-language out-of-domain queries
+        for ood_q in (
+            "xyzzy_nonexistent_quantum_banana_99999",
+            "What is the orbital velocity of Jupiter moon Io?",
+        ):
+            expected_count = page.locator(".abstention-banner").count() + 1
+            chat_input.fill(ood_q)
+            page.locator("#send-btn").click()
+            page.wait_for_function(
+                f"document.querySelectorAll('.abstention-banner').length >= {expected_count}",
+                timeout=5000,
+            )
+            assert "LOW_CONFIDENCE" in page.locator(".abstention-banner").last.inner_text(), (
+                f"Expected LOW_CONFIDENCE abstention banner for: {ood_q}"
+            )
 
         # Verify Metrics & Profile drawers open cleanly with showcase fallbacks
         page.locator("#toggle-metrics-btn").click()
@@ -557,7 +565,7 @@ def run_mode_b_chaos_proxy(playwright: Any) -> dict[str, Any]:
                 "document.documentElement.scrollWidth > document.documentElement.clientWidth"
             )
             assert not overflow, "Horizontal overflow detected at 375x812 mobile viewport"
-            for btn_sel in ("#send-btn", "#user-profile-btn", "#toggle-metrics-btn"):
+            for btn_sel in ("#send-btn", "#user-profile-btn", "#toggle-metrics-btn", "#workspace-new-session-btn"):
                 box = page.locator(btn_sel).bounding_box()
                 assert box is not None and box["x"] >= 0 and (box["x"] + box["width"]) <= 375.5, (
                     f"Mobile control out of viewport bounds for {btn_sel}: {box}"

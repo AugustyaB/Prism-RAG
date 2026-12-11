@@ -1478,6 +1478,17 @@ body {
     padding: 4px 8px;
     font-size: 0.7rem;
   }
+  .chat-header-strip {
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .chat-header-left,
+  .chat-header-right {
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+  }
   .brand-text {
     display: flex;
     align-items: center;
