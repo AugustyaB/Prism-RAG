@@ -64,9 +64,234 @@ const state = {
   },
   selectedFileHashes: new Set(),
   loadedDocs: [],
+  docFilterQuery: '',
+  serverGeminiConfigured: false,
   activeQueryAbortController: null,
   isSubmittingQuery: false,
 };
+
+// Optional Motion.dev v12 spring runtime (progressive enhancement; graceful offline fallback)
+let motionAnimateFn = null;
+(function loadMotionEngine() {
+  try {
+    import('https://cdn.jsdelivr.net/npm/motion@12.43.0/+esm')
+      .then((mod) => {
+        if (mod && typeof mod.animate === 'function') {
+          motionAnimateFn = mod.animate;
+        }
+      })
+      .catch(() => {});
+  } catch (_err) {}
+})();
+
+function animateMotion(target, keyframes, options = {}) {
+  if (!target) return null;
+  if (motionAnimateFn) {
+    try {
+      return motionAnimateFn(target, keyframes, options);
+    } catch (_err) {}
+  }
+  if (typeof target.animate === 'function' && keyframes && !options.type) {
+    try {
+      const durationMs = Math.round((options.duration || 0.2) * 1000);
+      const easing = Array.isArray(options.ease)
+        ? `cubic-bezier(${options.ease.join(',')})`
+        : typeof options.ease === 'string'
+          ? options.ease
+          : 'ease-out';
+      const propKeys = Object.keys(keyframes);
+      const firstVal = keyframes[propKeys[0]];
+      const frameCount = Array.isArray(firstVal) ? firstVal.length : 1;
+      const frames = [];
+      for (let i = 0; i < frameCount; i += 1) {
+        const frame = {};
+        propKeys.forEach((k) => {
+          const v = keyframes[k];
+          frame[k] = Array.isArray(v) ? v[i] : v;
+        });
+        frames.push(frame);
+      }
+      return target.animate(frames, { duration: durationMs, easing, fill: 'forwards' });
+    } catch (_err) {}
+  }
+  return null;
+}
+
+function animateCheckboxElement(inputEl) {
+  if (!inputEl) return;
+  const wrap = inputEl.closest('.motion-checkbox');
+  if (!wrap) return;
+  const box = wrap.querySelector('.motion-checkbox-box');
+  const path = wrap.querySelector('.motion-check-path');
+  const isChecked = Boolean(inputEl.checked);
+
+  if (box) {
+    animateMotion(
+      box,
+      { scale: isChecked ? [0.86, 1.12, 1] : [0.94, 1] },
+      { type: 'spring', stiffness: 520, damping: 24, duration: 0.24 }
+    );
+  }
+  if (path) {
+    const anim = animateMotion(
+      path,
+      {
+        strokeDashoffset: isChecked ? [1, 0] : [0, 1],
+        opacity: isChecked ? [0, 1] : [1, 0],
+      },
+      { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+    );
+    const cleanupPath = () => {
+      path.style.strokeDashoffset = '';
+      path.style.opacity = '';
+    };
+    if (anim && anim.finished && typeof anim.finished.then === 'function') {
+      anim.finished.then(cleanupPath).catch(cleanupPath);
+    } else {
+      cleanupPath();
+    }
+  }
+}
+
+function toggleAccordionSection(sectionEl, forceExpand = null) {
+  if (!sectionEl) return;
+  const trigger = sectionEl.querySelector('.accordion-trigger');
+  const body = sectionEl.querySelector('.accordion-body');
+  const inner = body ? body.querySelector('.accordion-inner') : null;
+  const chevron = sectionEl.querySelector('.accordion-chevron');
+  if (!trigger || !body) return;
+
+  const isExpanded = trigger.getAttribute('aria-expanded') === 'true';
+  const shouldOpen = forceExpand !== null ? Boolean(forceExpand) : !isExpanded;
+  if (isExpanded === shouldOpen) return;
+
+  const seq = (sectionEl._accordionSeq = (sectionEl._accordionSeq || 0) + 1);
+  trigger.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+
+  if (chevron) {
+    animateMotion(
+      chevron,
+      { rotate: shouldOpen ? [-90, 0] : [0, -90] },
+      { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+    );
+  }
+
+  if (shouldOpen) {
+    body.classList.remove('is-collapsed');
+    const targetH = Math.ceil(
+      inner ? inner.getBoundingClientRect().height : body.scrollHeight || 0
+    );
+    body.style.height = '0px';
+    body.style.opacity = '0';
+    void body.offsetHeight;
+    const anim = animateMotion(
+      body,
+      { height: ['0px', `${targetH}px`], opacity: [0, 1] },
+      { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+    );
+    const finishOpen = () => {
+      if (sectionEl._accordionSeq !== seq) return;
+      body.style.height = 'auto';
+      body.style.opacity = '';
+    };
+    if (anim && anim.finished && typeof anim.finished.then === 'function') {
+      anim.finished.then(finishOpen).catch(finishOpen);
+    } else {
+      finishOpen();
+    }
+  } else {
+    const startH = Math.ceil(
+      inner ? inner.getBoundingClientRect().height : body.scrollHeight || body.offsetHeight || 0
+    );
+    body.style.height = `${startH}px`;
+    body.style.opacity = '1';
+    void body.offsetHeight;
+    const anim = animateMotion(
+      body,
+      { height: [`${startH}px`, '0px'], opacity: [1, 0] },
+      { duration: 0.16, ease: [0.22, 1, 0.36, 1] }
+    );
+    const finishClose = () => {
+      if (sectionEl._accordionSeq !== seq) return;
+      body.classList.add('is-collapsed');
+      body.style.height = '';
+      body.style.opacity = '';
+    };
+    if (anim && anim.finished && typeof anim.finished.then === 'function') {
+      anim.finished.then(finishClose).catch(finishClose);
+    } else {
+      finishClose();
+    }
+  }
+}
+
+const MODE_LABELS = {
+  hybrid_rerank: 'Hybrid Rerank',
+  hybrid_rrf: 'Hybrid RRF',
+  vector_only: 'Dense Vector',
+  bm25_only: 'BM25 Lexical',
+};
+
+const MODEL_ICONS = {
+  gemini:
+    '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+    '<path d="M12 2.2c.6 5.1 4.7 9.2 9.8 9.8-5.1.6-9.2 4.7-9.8 9.8-.6-5.1-4.7-9.2-9.8-9.8 5.1-.6 9.2-4.7 9.8-9.8Z"/>' +
+    '</svg>',
+  lmstudio:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 3a4.2 4.2 0 0 1 3.6 2.1l3.1 5.4a4.2 4.2 0 0 1 0 4.2l-3.1 5.4A4.2 4.2 0 0 1 12 21a4.2 4.2 0 0 1-3.6-2.1L5.3 13.5a4.2 4.2 0 0 1 0-4.2l3.1-5.4A4.2 4.2 0 0 1 12 3Z"/>' +
+    '<circle cx="12" cy="12" r="2.7"/>' +
+    '<path d="M12 6.5v2.8M16.8 9.3l-2.4 1.4M16.8 14.7l-2.4-1.4M12 17.5v-2.8M7.2 14.7l2.4-1.4M7.2 9.3l2.4 1.4"/>' +
+    '</svg>',
+};
+
+function renderComposerModelBar() {
+  const triggerBtn = document.getElementById('composer-model-trigger');
+  const iconSlot = document.getElementById('composer-model-icon-slot');
+  if (!triggerBtn) return;
+
+  const isGemini = state.provider === 'gemini';
+  const hasClientKey = Boolean(state.geminiApiKey && state.geminiApiKey.trim());
+  const hasServerKey = Boolean(state.serverGeminiConfigured);
+  const geminiReady = hasClientKey || hasServerKey;
+
+  triggerBtn.setAttribute('data-provider-active', isGemini ? 'gemini' : 'lmstudio');
+  if (iconSlot) {
+    iconSlot.innerHTML = isGemini ? MODEL_ICONS.gemini : MODEL_ICONS.lmstudio;
+  }
+
+  let statusLabel = 'Local';
+  let keyState = 'local';
+  if (isGemini) {
+    if (hasClientKey) {
+      statusLabel = 'Ready';
+      keyState = 'ready';
+    } else if (hasServerKey) {
+      statusLabel = 'Server Key';
+      keyState = 'ready';
+    } else {
+      statusLabel = 'No Key Set';
+      keyState = 'missing';
+    }
+  }
+
+  triggerBtn.setAttribute('data-key-state', keyState);
+  triggerBtn.classList.remove('is-warn');
+
+  const modelTitle = isGemini
+    ? `Gemini 3.5 Flash (${statusLabel}) — Click to configure Model Engine`
+    : 'GPT-OSS 20B (Local) — Click to configure Model Engine';
+  triggerBtn.title = modelTitle;
+  triggerBtn.setAttribute('aria-label', modelTitle);
+}
+
+function updateSidebarSummaries() {
+  const retrievalPill = document.getElementById('retrieval-summary-pill');
+  if (retrievalPill) {
+    retrievalPill.textContent = MODE_LABELS[state.mode] || 'Hybrid Rerank';
+  }
+  renderComposerModelBar();
+}
 
 const DEMO_PERSONAS = {
   admin_default: {
@@ -289,8 +514,17 @@ function renderChatEmptyState(subtitleHtml) {
 function syncVisibilityRolesFieldset() {
   const docVisibility = document.getElementById('doc-visibility');
   const docRolesFieldset = document.getElementById('doc-roles');
-  if (!docVisibility || !docRolesFieldset) return;
-  docRolesFieldset.classList.toggle('hidden', docVisibility.value !== 'RESTRICTED');
+  const visBtns = document.querySelectorAll('#doc-visibility-selector .vis-seg-btn[data-visibility]');
+  if (!docVisibility) return;
+  const currentVal = (docVisibility.value || 'ORG').toUpperCase();
+  visBtns.forEach((btn) => {
+    const isMatch = (btn.dataset.visibility || '').toUpperCase() === currentVal;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-checked', isMatch ? 'true' : 'false');
+  });
+  if (docRolesFieldset) {
+    docRolesFieldset.classList.toggle('hidden', currentVal !== 'RESTRICTED');
+  }
 }
 
 function updateProfileDrawer(user) {
@@ -496,10 +730,6 @@ async function loadStorageStatus() {
 function applyRolePermissions(user) {
   const dropZone = document.getElementById('drop-zone');
   const fileInput = document.getElementById('file-input');
-  const docScopeClearBtn = document.getElementById('doc-scope-clear-btn');
-  if (docScopeClearBtn) {
-    docScopeClearBtn.addEventListener('click', () => clearDocumentScope());
-  }
   const docVisibility = document.getElementById('doc-visibility');
   const docRolesFieldset = document.getElementById('doc-roles');
   const resetMetricsBtn = document.getElementById('reset-metrics-btn');
@@ -538,6 +768,9 @@ function applyRolePermissions(user) {
   if (docVisibility) {
     docVisibility.disabled = !canUpload;
   }
+  document.querySelectorAll('#doc-visibility-selector .vis-seg-btn').forEach((btn) => {
+    btn.disabled = !canUpload;
+  });
   if (docRolesFieldset) {
     syncVisibilityRolesFieldset();
     const checkboxes = docRolesFieldset.querySelectorAll('input[type="checkbox"]');
@@ -565,6 +798,7 @@ function updateGeminiKeyStatusUI() {
   if (inputEl && hasKey && !inputEl.value) {
     inputEl.value = state.geminiApiKey;
   }
+  updateSidebarSummaries();
 }
 
 async function checkLlmStatus() {
@@ -580,12 +814,14 @@ async function checkLlmStatus() {
       const geminiConfigured = Boolean(
         data.providers && data.providers.gemini && (data.providers.gemini.configured || data.providers.gemini.available)
       );
+      state.serverGeminiConfigured = geminiConfigured;
       const statusEl = document.getElementById('gemini-key-status');
       if (statusEl && geminiConfigured && !state.geminiApiKey) {
         statusEl.textContent = 'Server Config';
         statusEl.classList.add('chip-active');
         statusEl.classList.remove('chip-inactive');
       }
+      renderComposerModelBar();
     }
   } catch (err) {
     console.warn('LLM status check unavailable:', err);
@@ -1753,6 +1989,7 @@ async function handleStaticShowcaseFiles(fileList) {
 
 async function handleFiles(files) {
   if (!files || !files.length) return;
+  toggleAccordionSection(document.getElementById('accordion-ingest'), true);
   if (state.capabilities && state.capabilities.upload_enabled === false) {
     updateUploadProgressUI(
       0,
@@ -2005,6 +2242,46 @@ function reconcileSelectedFileHashes(docs) {
   }
 }
 
+function renderComposerFilesStrip() {
+  const strip = document.getElementById('composer-files-strip');
+  if (!strip) return;
+
+  const docs = state.loadedDocs || [];
+  const activeHashes = new Set(getActiveSelectedFileHashes());
+  const selectedDocs = docs.filter((d) => d && d.file_hash && activeHashes.has(d.file_hash));
+  strip.innerHTML = '';
+
+  if (selectedDocs.length === 0) {
+    strip.classList.add('hidden');
+    return;
+  }
+
+  strip.classList.remove('hidden');
+  strip.scrollLeft = 0;
+
+  const removeSvg =
+    '<svg class="composer-chip-remove" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+
+  selectedDocs.forEach((doc) => {
+    const typeInfo = getDocTypeInfo(doc.filename);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'composer-file-chip is-selected';
+    chip.dataset.fileHash = doc.file_hash;
+    chip.title = `Remove ${doc.filename} from search scope`;
+    chip.setAttribute('aria-label', `Remove ${doc.filename} from search scope`);
+
+    chip.innerHTML =
+      `<span class="composer-file-icon ${typeInfo.cls}">${typeInfo.svg}</span>` +
+      `<span class="composer-file-chip-name">${escapeHtml(doc.filename)}</span>` +
+      removeSvg;
+
+    chip.addEventListener('click', () => toggleDocumentScope(doc.file_hash, false));
+    strip.appendChild(chip);
+  });
+}
+
 function updateDocumentScopeUI() {
   const indicator = document.getElementById('doc-scope-indicator');
   const clearBtn = document.getElementById('doc-scope-clear-btn');
@@ -2031,6 +2308,7 @@ function updateDocumentScopeUI() {
       queryInput.placeholder = `Ask across ${count} selected documents...`;
     }
   }
+  renderComposerFilesStrip();
 }
 
 function syncDocumentCardSelectionStyles() {
@@ -2041,8 +2319,118 @@ function syncDocumentCardSelectionStyles() {
     const isSelected = Boolean(hash && state.selectedFileHashes.has(hash));
     card.classList.toggle('selected', isSelected);
     const cb = card.querySelector('.doc-select-checkbox');
-    if (cb) cb.checked = isSelected;
+    if (cb && cb.checked !== isSelected) {
+      cb.checked = isSelected;
+      animateCheckboxElement(cb);
+    }
   });
+}
+
+function getDocTypeInfo(filename) {
+  const lower = String(filename || '').toLowerCase();
+  if (lower.endsWith('.pdf')) {
+    return {
+      label: 'PDF',
+      cls: 'doc-type-pdf',
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>' +
+        '<polyline points="14 2 14 8 20 8"></polyline>' +
+        '<path d="M8 16v-4h2a1.5 1.5 0 0 1 0 3H8"></path>' +
+        '<path d="M14 16v-4h1.5a1.5 1.5 0 0 1 0 3H14"></path>' +
+        '</svg>',
+    };
+  }
+  if (lower.endsWith('.md') || lower.endsWith('.markdown')) {
+    return {
+      label: 'MD',
+      cls: 'doc-type-md',
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="3" y="4" width="18" height="16" rx="2"></rect>' +
+        '<path d="M7 15V9l3 3 3-3v6"></path>' +
+        '<path d="M17 9v6m0 0-2-2m2 2 2-2"></path>' +
+        '</svg>',
+    };
+  }
+  if (lower.endsWith('.json')) {
+    return {
+      label: 'JSON',
+      cls: 'doc-type-json',
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1"></path>' +
+        '<path d="M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"></path>' +
+        '</svg>',
+    };
+  }
+  if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
+    return {
+      label: 'CSV',
+      cls: 'doc-type-csv',
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<rect x="3" y="3" width="18" height="18" rx="2"></rect>' +
+        '<line x1="3" y1="9" x2="21" y2="9"></line>' +
+        '<line x1="3" y1="15" x2="21" y2="15"></line>' +
+        '<line x1="9" y1="9" x2="9" y2="21"></line>' +
+        '</svg>',
+    };
+  }
+  if (lower.endsWith('.yaml') || lower.endsWith('.yml')) {
+    return {
+      label: 'YAML',
+      cls: 'doc-type-yaml',
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<line x1="8" y1="6" x2="21" y2="6"></line>' +
+        '<line x1="12" y1="12" x2="21" y2="12"></line>' +
+        '<line x1="12" y1="18" x2="21" y2="18"></line>' +
+        '<circle cx="4" cy="6" r="1.5"></circle>' +
+        '<circle cx="8" cy="12" r="1.5"></circle>' +
+        '<circle cx="8" cy="18" r="1.5"></circle>' +
+        '</svg>',
+    };
+  }
+  if (lower.endsWith('.txt') || lower.endsWith('.log')) {
+    return {
+      label: 'TXT',
+      cls: 'doc-type-txt',
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>' +
+        '<polyline points="14 2 14 8 20 8"></polyline>' +
+        '<line x1="8" y1="13" x2="16" y2="13"></line>' +
+        '<line x1="8" y1="17" x2="14" y2="17"></line>' +
+        '</svg>',
+    };
+  }
+  return {
+    label: 'FILE',
+    cls: 'doc-type-generic',
+    svg:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>' +
+      '<polyline points="14 2 14 8 20 8"></polyline>' +
+      '</svg>',
+  };
+}
+
+function getFilteredDocs(docs) {
+  const q = (state.docFilterQuery || '').trim().toLowerCase();
+  if (!q) return docs;
+  return docs.filter((d) => String(d && d.filename ? d.filename : '').toLowerCase().includes(q));
+}
+
+function selectAllVisibleDocs() {
+  const visible = getFilteredDocs(state.loadedDocs || []);
+  visible.forEach((doc) => {
+    if (doc && doc.file_hash) {
+      state.selectedFileHashes.add(doc.file_hash);
+    }
+  });
+  syncDocumentCardSelectionStyles();
+  updateDocumentScopeUI();
 }
 
 function toggleDocumentScope(fileHash, forceState = null) {
@@ -2078,13 +2466,20 @@ function renderDocumentCards(docs, allowDelete = true) {
     return;
   }
 
+  const visibleDocs = getFilteredDocs(docs);
+  if (visibleDocs.length === 0) {
+    docList.innerHTML = '<p class="text-dim text-sm">No files match current filter.</p>';
+    updateDocumentScopeUI();
+    return;
+  }
+
   const authEnforced = Boolean(state.capabilities && state.capabilities.auth_enabled === true);
   const staticMode = isCloudShowcase();
   const isAdminRole =
     state.currentUser && (state.currentUser.role || '').toUpperCase() === 'ADMIN';
 
   docList.innerHTML = '';
-  docs.forEach((doc) => {
+  visibleDocs.forEach((doc) => {
     const isSelected = Boolean(doc.file_hash && state.selectedFileHashes.has(doc.file_hash));
     const card = document.createElement('div');
     card.className = isSelected ? 'doc-card selected' : 'doc-card';
@@ -2125,6 +2520,9 @@ function renderDocumentCards(docs, allowDelete = true) {
     mainRow.className = 'doc-card-main';
 
     if (doc.file_hash) {
+      const cbWrap = document.createElement('span');
+      cbWrap.className = 'motion-checkbox';
+
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.className = 'doc-select-checkbox';
@@ -2133,9 +2531,21 @@ function renderDocumentCards(docs, allowDelete = true) {
       checkbox.setAttribute('aria-label', `Select ${doc.filename} for search`);
       checkbox.addEventListener('change', (e) => {
         e.stopPropagation();
+        animateCheckboxElement(checkbox);
         toggleDocumentScope(doc.file_hash, checkbox.checked);
       });
-      mainRow.appendChild(checkbox);
+
+      const cbBox = document.createElement('span');
+      cbBox.className = 'motion-checkbox-box';
+      cbBox.setAttribute('aria-hidden', 'true');
+      cbBox.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path class="motion-check-ghost" d="M4.5 12.6L9.5 17.5L19.5 6.8"></path>' +
+        '<path class="motion-check-path" d="M4.5 12.6L9.5 17.5L19.5 6.8" pathLength="1"></path></svg>';
+
+      cbWrap.appendChild(checkbox);
+      cbWrap.appendChild(cbBox);
+      mainRow.appendChild(cbWrap);
 
       mainRow.addEventListener('click', (e) => {
         if (e.target !== checkbox) {
@@ -2144,13 +2554,19 @@ function renderDocumentCards(docs, allowDelete = true) {
       });
     }
 
+    const typeInfo = getDocTypeInfo(doc.filename);
+    const typeBadge = document.createElement('span');
+    typeBadge.className = `doc-type-icon ${typeInfo.cls}`;
+    typeBadge.title = `${typeInfo.label} file`;
+    typeBadge.innerHTML = typeInfo.svg;
+    mainRow.appendChild(typeBadge);
+
     const infoDiv = document.createElement('div');
     infoDiv.className = 'doc-info';
     infoDiv.innerHTML = `
       <span class="doc-filename" title="${escapeHtml(doc.filename)}">${escapeHtml(doc.filename)}</span>
       <div class="doc-meta">
-        <span class="doc-meta-chip">${escapeHtml(pages)}p</span>
-        <span class="doc-meta-chip">${escapeHtml(chunks)} chunks</span>
+        <span>${escapeHtml(pages)}p · ${escapeHtml(chunks)}c</span>
         <span class="doc-meta-chip">${escapeHtml(vis)}</span>
         ${statusBadgeHtml}
       </div>
@@ -3375,6 +3791,7 @@ const ChatSessionController = {
   activeSessionId: safeStorageGet('rag_active_session_id', null),
   sessionTitle: 'Investigation Session',
   turnCount: 0,
+  sessions: [],
 
   canUseSessions() {
     if (!state.capabilities || state.capabilities.sessions_enabled === false) return false;
@@ -3385,6 +3802,7 @@ const ChatSessionController = {
   init() {
     this.wireListeners();
     this.updateHeaderUI();
+    this.renderSessionsList();
   },
 
   wireListeners() {
@@ -3443,32 +3861,167 @@ const ChatSessionController = {
     }
   },
 
-  async syncSession() {
-    if (!this.canUseSessions()) return;
+  formatSessionTimestamp(isoStr) {
+    if (!isoStr) return 'Active';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return 'Saved';
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  },
 
-    if (this.activeSessionId) {
-      const loaded = await this.loadSession(this.activeSessionId);
-      if (loaded) return;
-      this.activeSessionId = null;
-      safeStorageRemove('rag_active_session_id');
+  renderSessionsList() {
+    const listEl = document.getElementById('chat-sessions-list');
+    const summaryEl = document.getElementById('history-summary-pill');
+    if (!listEl) return;
+
+    if (!this.canUseSessions()) {
+      if (summaryEl) summaryEl.textContent = 'Showcase';
+      listEl.innerHTML = '';
+      const showcaseItem = document.createElement('div');
+      showcaseItem.className = 'chat-session-item is-active';
+      showcaseItem.innerHTML =
+        `<div class="chat-session-main" style="cursor: default;">` +
+        `<svg class="chat-session-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>` +
+        `<div class="chat-session-info"><span class="chat-session-title">Showcase Session</span><span class="chat-session-meta">In-browser · ${this.turnCount} turn${this.turnCount === 1 ? '' : 's'}</span></div>` +
+        `</div>`;
+      listEl.appendChild(showcaseItem);
+      return;
+    }
+
+    const sessions = Array.isArray(this.sessions) ? this.sessions : [];
+    if (summaryEl) {
+      summaryEl.textContent = `${sessions.length} ${sessions.length === 1 ? 'chat' : 'chats'}`;
+    }
+
+    listEl.innerHTML = '';
+    if (sessions.length === 0) {
+      listEl.innerHTML = '<p class="text-dim text-sm">No conversations yet.</p>';
+      return;
+    }
+
+    sessions.forEach((sess) => {
+      if (!sess || !sess.id) return;
+      const isActive = sess.id === this.activeSessionId;
+      const item = document.createElement('div');
+      item.className = isActive ? 'chat-session-item is-active' : 'chat-session-item';
+      item.dataset.sessionId = sess.id;
+
+      const mainBtn = document.createElement('button');
+      mainBtn.type = 'button';
+      mainBtn.className = 'chat-session-main';
+      mainBtn.title = sess.title || 'Investigation Session';
+      const tsLabel = this.formatSessionTimestamp(sess.updated_at || sess.created_at);
+      const shortId = sess.id.slice(0, 6);
+      mainBtn.innerHTML =
+        `<svg class="chat-session-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>` +
+        `<div class="chat-session-info">` +
+        `<span class="chat-session-title">${escapeHtml(sess.title || 'Investigation Session')}</span>` +
+        `<span class="chat-session-meta">${escapeHtml(shortId)} · ${escapeHtml(tsLabel)}</span>` +
+        `</div>`;
+
+      mainBtn.addEventListener('click', async () => {
+        if (sess.id === this.activeSessionId) return;
+        abortActiveQuery();
+        this.sessionTitle = sess.title || 'Investigation Session';
+        await this.loadSession(sess.id);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'chat-session-delete-btn';
+      delBtn.title = 'Delete conversation';
+      delBtn.setAttribute('aria-label', `Delete ${sess.title || 'conversation'}`);
+      delBtn.innerHTML = SVG_ICONS.trash;
+      delBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await this.deleteSession(sess.id);
+      });
+
+      item.appendChild(mainBtn);
+      item.appendChild(delBtn);
+      listEl.appendChild(item);
+    });
+  },
+
+  async loadSessionsList() {
+    if (!this.canUseSessions()) {
+      this.sessions = [];
+      this.renderSessionsList();
+      return [];
     }
 
     try {
-      const res = await fetch('/api/chat/sessions', {
+      const res = await fetch('/api/chat/sessions?limit=30', {
         headers: getAuthHeaders(),
       });
       if (res.ok) {
         const raw = await safeParseJson(res);
-        const sessions = Array.isArray(raw) ? raw : (Array.isArray(raw.sessions) ? raw.sessions : []);
-        if (sessions.length > 0) {
-          const first = sessions[0];
-          this.sessionTitle = first.title || 'Investigation Session';
-          const ok = await this.loadSession(first.id);
-          if (ok) return;
+        this.sessions = Array.isArray(raw) ? raw : (Array.isArray(raw.sessions) ? raw.sessions : []);
+        this.renderSessionsList();
+        return this.sessions;
+      }
+    } catch (err) {
+      console.warn('Failed to refresh chat history list:', err);
+    }
+    return this.sessions;
+  },
+
+  async deleteSession(sessionId) {
+    if (!this.canUseSessions() || !sessionId) return;
+    try {
+      const res = await fetch(`/api/chat/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok && res.status !== 404) return;
+      const wasActive = this.activeSessionId === sessionId;
+      if (wasActive) {
+        abortActiveQuery();
+        this.clearSession();
+        this.resetChatHistoryUI();
+      }
+      const remaining = await this.loadSessionsList();
+      if (wasActive) {
+        if (remaining && remaining.length > 0) {
+          this.sessionTitle = remaining[0].title || 'Investigation Session';
+          await this.loadSession(remaining[0].id);
+        } else {
+          await this.createNewSession('Investigation Session');
         }
       }
     } catch (err) {
-      console.warn('Session list fetch error:', err);
+      console.error('Failed to delete session:', err);
+    }
+  },
+
+  async syncSession() {
+    if (!this.canUseSessions()) {
+      this.renderSessionsList();
+      return;
+    }
+
+    if (this.activeSessionId) {
+      const loaded = await this.loadSession(this.activeSessionId);
+      if (loaded) {
+        await this.loadSessionsList();
+        return;
+      }
+      this.activeSessionId = null;
+      safeStorageRemove('rag_active_session_id');
+    }
+
+    const sessions = await this.loadSessionsList();
+    if (sessions.length > 0) {
+      const first = sessions[0];
+      this.sessionTitle = first.title || 'Investigation Session';
+      const ok = await this.loadSession(first.id);
+      if (ok) {
+        this.renderSessionsList();
+        return;
+      }
     }
 
     await this.createNewSession('Investigation Session');
@@ -3478,6 +4031,7 @@ const ChatSessionController = {
     if (!this.canUseSessions()) {
       this.clearSession();
       this.resetChatHistoryUI();
+      this.renderSessionsList();
       return;
     }
 
@@ -3496,6 +4050,7 @@ const ChatSessionController = {
         safeStorageSet('rag_active_session_id', data.id);
         this.resetChatHistoryUI();
         this.updateHeaderUI();
+        await this.loadSessionsList();
       }
     } catch (err) {
       console.error('Failed to create new session:', err);
@@ -3523,11 +4078,15 @@ const ChatSessionController = {
 
       const raw = await safeParseJson(res);
       const messages = Array.isArray(raw) ? raw : (Array.isArray(raw.messages) ? raw.messages : []);
+      if (raw && raw.session && raw.session.title) {
+        this.sessionTitle = raw.session.title;
+      }
       if (Array.isArray(messages)) {
         this.activeSessionId = sessionId;
         safeStorageSet('rag_active_session_id', sessionId);
         this.renderHistory(messages);
         this.updateHeaderUI();
+        this.renderSessionsList();
         return true;
       }
       return false;
@@ -3589,6 +4148,11 @@ const ChatSessionController = {
     }
     this.turnCount += 1;
     this.updateHeaderUI();
+    if (this.canUseSessions()) {
+      this.loadSessionsList();
+    } else {
+      this.renderSessionsList();
+    }
 
     if (data && Array.isArray(data.reasoning_trace)) {
       const reasoningChip = document.querySelector('#reasoning-trace .reasoning-chip-label');
@@ -3722,6 +4286,7 @@ function applyCapabilitiesUI() {
   }
 
   syncVisibilityRolesFieldset();
+  updateSidebarSummaries();
 
   if (state.currentUser) {
     applyRolePermissions(state.currentUser);
@@ -3788,6 +4353,7 @@ function selectProviderEngine(providerName) {
     const radio = b.querySelector('input[type="radio"]');
     if (radio) radio.checked = isMatch;
   });
+  updateSidebarSummaries();
 }
 
 function syncGeminiKeyFromInput(autoSelectGemini = true) {
@@ -3867,6 +4433,56 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (docScopeClearBtn) {
     docScopeClearBtn.addEventListener('click', () => clearDocumentScope());
   }
+
+  // Option A: Sidebar Toggle & Motion.dev Collapsible Accordions
+  const toggleSidebarBtn = document.getElementById('toggle-sidebar-btn');
+  const appContainer = document.querySelector('.app-container');
+  if (toggleSidebarBtn && appContainer) {
+    toggleSidebarBtn.addEventListener('click', () => {
+      const collapsed = appContainer.classList.toggle('sidebar-collapsed');
+      toggleSidebarBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    });
+  }
+
+  document.querySelectorAll('.accordion-section').forEach((sec) => {
+    const trigger = sec.querySelector('.accordion-trigger');
+    if (trigger) {
+      trigger.addEventListener('click', () => toggleAccordionSection(sec));
+    }
+  });
+
+  // Option C1: Catalog Filename Filter & Select All
+  const docFilterInput = document.getElementById('doc-filter-input');
+  const docFilterClearBtn = document.getElementById('doc-filter-clear-btn');
+  const docSelectAllBtn = document.getElementById('doc-select-all-btn');
+  if (docFilterInput) {
+    docFilterInput.addEventListener('input', () => {
+      state.docFilterQuery = docFilterInput.value || '';
+      if (docFilterClearBtn) {
+        docFilterClearBtn.classList.toggle('hidden', !state.docFilterQuery.trim());
+      }
+      renderDocumentCards(state.loadedDocs || [], true);
+    });
+  }
+  if (docFilterClearBtn && docFilterInput) {
+    docFilterClearBtn.addEventListener('click', () => {
+      docFilterInput.value = '';
+      state.docFilterQuery = '';
+      docFilterClearBtn.classList.add('hidden');
+      renderDocumentCards(state.loadedDocs || [], true);
+      docFilterInput.focus();
+    });
+  }
+  if (docSelectAllBtn) {
+    docSelectAllBtn.addEventListener('click', () => selectAllVisibleDocs());
+  }
+
+  document.querySelectorAll('#doc-roles input[type="checkbox"]').forEach((cb) => {
+    cb.addEventListener('change', () => animateCheckboxElement(cb));
+  });
+
+  updateSidebarSummaries();
+  renderComposerFilesStrip();
   const modeBtns = document.querySelectorAll('#mode-selector .pill-btn[data-mode]');
   const providerBtns = document.querySelectorAll('#provider-selector .toggle-btn[data-provider]');
   const personaBtns = document.querySelectorAll('.persona-btn[data-persona]');
@@ -3884,6 +4500,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (docVisibility) {
     docVisibility.addEventListener('change', () => syncVisibilityRolesFieldset());
+    document.querySelectorAll('#doc-visibility-selector .vis-seg-btn[data-visibility]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        docVisibility.value = btn.dataset.visibility || 'ORG';
+        syncVisibilityRolesFieldset();
+      });
+    });
     syncVisibilityRolesFieldset();
   }
 
@@ -3903,6 +4526,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       modeBtns.forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       state.mode = btn.dataset.mode || 'hybrid_rerank';
+      updateSidebarSummaries();
     });
   });
 
@@ -3910,9 +4534,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   providerBtns.forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
-      providerBtns.forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.provider = btn.dataset.provider || 'lmstudio';
+      selectProviderEngine(btn.dataset.provider || 'lmstudio');
     });
   });
 
@@ -4076,14 +4698,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   const signOutBtn = document.getElementById('sign-out-btn');
 
   if (userProfileBtn && profileDrawer) {
-    userProfileBtn.addEventListener('click', async () => {
-      const willOpen = profileDrawer.classList.contains('hidden');
-      profileDrawer.classList.toggle('hidden');
-      if (willOpen && state.currentUser) {
+    const openProfileToSection = async (focusSectionId = null) => {
+      profileDrawer.classList.remove('hidden');
+      if (state.currentUser) {
         updateProfileDrawer(state.currentUser);
         await loadStorageStatus();
       }
+      if (focusSectionId) {
+        const targetSec = document.getElementById(focusSectionId);
+        if (targetSec) {
+          targetSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          targetSec.classList.add('is-highlighted');
+          setTimeout(() => targetSec.classList.remove('is-highlighted'), 1400);
+        }
+      }
+    };
+
+    userProfileBtn.addEventListener('click', async () => {
+      const willOpen = profileDrawer.classList.contains('hidden');
+      if (willOpen) {
+        await openProfileToSection(null);
+      } else {
+        profileDrawer.classList.add('hidden');
+      }
     });
+
+    const composerModelTrigger = document.getElementById('composer-model-trigger');
+    if (composerModelTrigger) {
+      composerModelTrigger.addEventListener('click', async () => {
+        await openProfileToSection('engine-config-section');
+      });
+    }
   }
 
   if (closeProfileBtn && profileDrawer) {

@@ -127,7 +127,9 @@ def run_audit():
         }
         print(f"[AUDIT] Document Catalog rendered {len(doc_cards)} active items.")
 
-        # ── 4. Cloud Gemini Key Settings Interaction ──
+        # ── 4. Cloud Gemini Key Settings Interaction (via Composer Model Bar -> Profile Drawer) ──
+        page.locator("#composer-model-trigger").click()
+        page.wait_for_selector("#gemini-api-key", state="visible", timeout=3000)
         gemini_input = page.locator("#gemini-api-key")
         gemini_save_btn = page.locator("#save-gemini-key-btn")
         gemini_badge = page.locator("#gemini-key-status")
@@ -146,8 +148,11 @@ def run_audit():
             "after_save_status": saved_gemini_badge,
         }
         page.screenshot(path=str(SCREENSHOTS_DIR / "03_gemini_key_saved.png"))
+        page.locator("#close-profile-btn").click()
+        page.wait_for_timeout(200)
 
         # ── 5. Mode Selector & Grounded Query Execution ──
+        page.locator("#accordion-retrieval-trigger").click()
         modes = ["hybrid_rerank", "hybrid_rrf", "vector_only", "bm25_only"]
         for m in modes:
             pill = page.locator(f".pill-btn[data-mode='{m}']")

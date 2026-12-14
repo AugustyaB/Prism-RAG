@@ -314,6 +314,10 @@ def run_mode_a_vercel_mirror(playwright: Any) -> dict[str, Any]:
             f"Schema drift detected in doc cards: {docs_text}"
         )
 
+        # Expand collapsible Document Ingestion accordion (starts collapsed by default in Option A)
+        page.locator("#accordion-ingest-trigger").click()
+        page.wait_for_selector("#drop-zone", state="visible", timeout=3000)
+
         # Verify upload dropzone is ENABLED for in-browser PDF, TXT, and MD ingestion
         upload_hint = page.locator("#drop-zone").first.inner_text()
         assert len(upload_hint.strip()) > 0, "Upload guidance missing"
@@ -407,6 +411,16 @@ def run_mode_a_vercel_mirror(playwright: Any) -> dict[str, Any]:
             "Expected citations on grounded showcase answer"
         )
 
+        # Verify C1 Document Catalog filename filter & Select All / Clear toolbar
+        page.locator("#doc-filter-input").fill("compliance")
+        assert page.locator("#doc-list .doc-card").count() == 1
+        page.locator("#doc-filter-clear-btn").click()
+        assert page.locator("#doc-list .doc-card").count() == 5
+        page.locator("#doc-select-all-btn").click()
+        assert page.locator("#doc-scope-indicator").inner_text().strip() == "5 selected"
+        page.locator("#doc-scope-clear-btn").click()
+        assert page.locator("#doc-scope-indicator").inner_text().strip() == "All files"
+
         # Verify file-scoped retrieval filtering in Document Catalog (choose specific files for search)
         assert page.locator("#doc-scope-indicator").inner_text().strip() == "All files"
         assert page.locator("#doc-scope-clear-btn").evaluate("el => el.classList.contains('hidden')")
@@ -470,6 +484,89 @@ def run_mode_a_vercel_mirror(playwright: Any) -> dict[str, Any]:
         page.locator("#user-profile-btn").click()
         page.wait_for_selector("#profile-drawer:not(.hidden)", timeout=3000)
         assert "full-stack backend deployment" in page.locator("#team-users-list").inner_text()
+        page.locator("#close-profile-btn").click()
+
+        # Verify 2-row accordion title visibility, segmented visibility selector, crisp close without stutter, and Chat History sidebar
+        unclipped = page.evaluate(
+            "Array.from(document.querySelectorAll('.accordion-title-group span')).every(el => el.scrollWidth <= el.clientWidth + 1)"
+        )
+        assert unclipped, "Sidebar accordion heading text clipped horizontally"
+        assert page.locator("#doc-visibility-selector .vis-seg-btn").count() == 3
+        page.locator('#doc-visibility-selector .vis-seg-btn[data-visibility="RESTRICTED"]').click()
+        assert page.locator("#doc-visibility").input_value() == "RESTRICTED"
+        assert not page.locator("#doc-roles").evaluate("el => el.classList.contains('hidden')")
+        page.locator('#doc-visibility-selector .vis-seg-btn[data-visibility="ORG"]').click()
+        assert page.locator("#doc-visibility").input_value() == "ORG"
+        assert page.locator("#doc-roles").evaluate("el => el.classList.contains('hidden')")
+
+        page.locator("#accordion-ingest-trigger").click()
+        page.wait_for_timeout(320)
+        ingest_collapsed = page.locator("#accordion-ingest-body").evaluate(
+            "el => el.classList.contains('is-collapsed') && el.offsetHeight === 0"
+        )
+        assert ingest_collapsed, "Accordion close did not settle cleanly to 0px / is-collapsed"
+        assert page.locator("#accordion-history").count() == 1
+        assert page.locator("#chat-sessions-list .chat-session-item").count() >= 1
+        assert page.locator("#doc-list .doc-type-icon.doc-type-pdf svg").count() >= 1
+        assert page.locator("#doc-list .doc-type-icon.doc-type-md svg").count() >= 1
+        assert page.locator("#doc-list .motion-check-ghost").count() >= 1
+        doc_row_inline = page.evaluate(
+            """() => {
+              const cards = Array.from(document.querySelectorAll('#doc-list .doc-card'));
+              return cards.length > 0 && cards.every((card) => {
+                if (getComputedStyle(card).display !== 'flex') return false;
+                const main = card.querySelector('.doc-card-main');
+                const del = card.querySelector('.doc-delete-btn');
+                if (!main || !del) return true;
+                return Math.abs(del.getBoundingClientRect().top - main.getBoundingClientRect().top) < 16;
+              });
+            }"""
+        )
+        assert doc_row_inline, "Document catalog card delete button wrapped onto a second line"
+        assert page.locator("#composer-files-strip.hidden").count() == 1
+        assert page.locator("#composer-model-bar").count() == 0
+        assert page.locator("#composer-mode-pill").count() == 0
+        assert page.locator("#composer-model-dot").count() == 0
+        assert page.locator("#query-form #composer-model-trigger").count() == 1
+        page.locator('input[aria-label="Select compliance_policy.pdf for search"]').click()
+        page.wait_for_timeout(240)
+        assert page.locator("#doc-scope-indicator").inner_text().strip() == "1 selected"
+        tick_visible = page.evaluate(
+            """() => {
+              const card = document.querySelector('#doc-list .doc-card.selected');
+              if (!card) return false;
+              const p = card.querySelector('.motion-check-path');
+              if (!p) return false;
+              const cs = getComputedStyle(p);
+              return parseFloat(cs.opacity || '0') >= 0.99;
+            }"""
+        )
+        assert tick_visible, "Checked Motion checkbox tick path remained invisible after direct click"
+        assert page.locator("#composer-files-strip .composer-file-chip").count() == 1
+        strip_fits = page.evaluate(
+            """() => {
+              const strip = document.getElementById('composer-files-strip');
+              if (!strip) return false;
+              const sr = strip.getBoundingClientRect();
+              return Array.from(strip.children).every((ch) => {
+                const r = ch.getBoundingClientRect();
+                return r.left >= sr.left - 1 && r.right <= sr.right + 1;
+              });
+            }"""
+        )
+        assert strip_fits, "Composer file chips overflowed horizontally outside #composer-files-strip"
+        page.locator("#composer-files-strip .composer-file-chip").first.click()
+        assert page.locator("#doc-scope-indicator").inner_text().strip() == "All files"
+        assert page.locator("#composer-files-strip.hidden").count() == 1
+        page.locator("#composer-model-trigger").click()
+        page.wait_for_selector("#engine-config-section", state="visible", timeout=3000)
+        page.locator('#provider-selector [data-provider="gemini"]').click()
+        assert page.locator("#composer-model-trigger").get_attribute("data-provider-active") == "gemini"
+        assert page.locator("#composer-model-trigger").get_attribute("data-key-state") == "missing"
+        page.locator("#gemini-api-key").fill("AIzaSyTestLightGreenState999")
+        assert page.locator("#composer-model-trigger").get_attribute("data-key-state") == "ready"
+        page.locator("#gemini-api-key").fill("")
+        assert page.locator("#composer-model-trigger").get_attribute("data-key-state") == "missing"
         page.locator("#close-profile-btn").click()
 
         assert not console_errors, f"Mode A console errors: {console_errors}"
@@ -673,6 +770,15 @@ def run_mode_b_chaos_proxy(playwright: Any) -> dict[str, Any]:
                 timeout=3000,
             )
             page.locator("#close-profile-btn").click()
+
+            # 6b. Sidebar Chat History column reflects live backend sessions & allows creation/switching
+            assert page.locator("#chat-sessions-list .chat-session-item").count() >= 1
+            prev_sess_count = page.locator("#chat-sessions-list .chat-session-item").count()
+            page.locator("#workspace-new-session-btn").click()
+            page.wait_for_function(
+                f"document.querySelectorAll('#chat-sessions-list .chat-session-item').length >= {prev_sess_count + 1}",
+                timeout=4000,
+            )
 
             # 7. Mobile 375x812 zero-horizontal-overflow & control bounds check
             page.set_viewport_size({"width": 375, "height": 812})
