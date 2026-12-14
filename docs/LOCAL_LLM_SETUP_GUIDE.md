@@ -102,7 +102,7 @@ If your local model is offline or your PC is running heavy tasks, Project-RAG_LL
 3. Alternatively, save it in your project `.env`:
    ```env
    GEMINI_API_KEY=your_gemini_api_key_here
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-3.5-flash
    ```
 
 ---
@@ -122,7 +122,7 @@ Example response:
   "providers": {
     "lmstudio": {"configured": true, "connected": true, "model": "qwen2.5-7b-instruct"},
     "ollama": {"configured": true, "connected": false, "model": "llama3.1:8b"},
-    "gemini": {"configured": true, "connected": true, "model": "gemini-2.5-flash"}
+    "gemini": {"configured": true, "connected": true, "model": "gemini-3.5-flash"}
   }
 }
 ```

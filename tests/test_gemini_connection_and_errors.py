@@ -44,8 +44,12 @@ def test_gemini_generator_uses_header_key_and_filters_thought_parts():
         gen = GeminiGenerator(api_key="AIzaSyUnitTestSecret123")
         ans = gen.generate("Explain quorum", "--- Document: tech_manual.pdf (Page: 1) ---\nQuorum = N/2 + 1.")
 
+    from src.config import Settings
+
+    assert Settings.model_fields["gemini_model"].default == "gemini-3.5-flash"
     assert ans == "Grounded answer using quorum formula [tech_manual.pdf, p. 1]."
     call_args, call_kwargs = mock_post.call_args
+    assert f"/{settings.gemini_model}:generateContent" in call_args[0]
     assert "key=" not in call_args[0], "API key must NOT appear in request URL logs"
     assert call_kwargs["headers"]["x-goog-api-key"] == "AIzaSyUnitTestSecret123"
 

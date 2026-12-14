@@ -2508,7 +2508,7 @@ function getReasoningStatusLabel(data) {
   if (!data) return 'CRAG Grounded';
   if (data.mode === 'bm25_showcase') {
     if (data.abstained) return 'Showcase Gate';
-    return data.provider_status === 'live' ? 'Gemini 2.5 Reasoned' : 'Showcase Extractive';
+    return data.provider_status === 'live' ? 'Gemini 3.5 Reasoned' : 'Showcase Extractive';
   }
   return 'CRAG Grounded';
 }
@@ -2913,7 +2913,7 @@ async function runStaticShowcaseQuery(queryBody, signal) {
         `\n\n--- Question ---\n${queryBody.query}\n\nGrounded Reasoned Answer:`;
 
       const gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2980,7 +2980,7 @@ async function runStaticShowcaseQuery(queryBody, signal) {
           },
           reasoning_trace: [
             { step: 'retrieval', title: 'IDF & Parent-Context Retrieval', detail: `Inspected ${topHits.length} parent blocks across ${scopedDocs.length} doc(s).` },
-            { step: 'synthesis', title: 'Gemini 2.5 Abstention Check', detail: 'Verified insufficient evidence in retrieved blocks.' },
+            { step: 'synthesis', title: 'Gemini 3.5 Abstention Check', detail: 'Verified insufficient evidence in retrieved blocks.' },
           ],
         };
         renderQueryResponse(abstOut);
@@ -3039,10 +3039,10 @@ async function runStaticShowcaseQuery(queryBody, signal) {
         : []),
       {
         step: 'synthesis',
-        title: providerStatus === 'live' ? 'Gemini 2.5 Flash Reasoning & Synthesis' : 'Extractive Fallback Synthesis',
+        title: providerStatus === 'live' ? 'Gemini 3.5 Flash Reasoning & Synthesis' : 'Extractive Fallback Synthesis',
         detail:
           providerStatus === 'live'
-            ? `Synthesized grounded answer via Gemini 2.5 Flash in ${Math.round(llmMs)}ms.`
+            ? `Synthesized grounded answer via Gemini 3.5 Flash in ${Math.round(llmMs)}ms.`
             : `Fallback reason: ${fallbackReason || 'LLM unavailable'}.`,
       },
     ],
@@ -3718,7 +3718,7 @@ function applyCapabilitiesUI() {
       b.classList.toggle('active', b.dataset.provider === 'gemini');
     });
     const modelBadge = document.getElementById('active-model-badge');
-    if (modelBadge) modelBadge.textContent = 'gemini-2.5-flash';
+    if (modelBadge) modelBadge.textContent = 'gemini-3.5-flash';
   }
 
   if (state.currentUser) {

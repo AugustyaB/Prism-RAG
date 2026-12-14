@@ -262,7 +262,13 @@ def test_token_counter_and_cost_estimation_math():
     assert calculate_query_cost("ollama", "llama3", prompt_tokens=1000, completion_tokens=500) == 0.0
 
     # 3. Hosted model pricing
-    # gemini-2.5-flash: prompt $0.075 / 1M, completion $0.30 / 1M
+    # gemini-3.5-flash: prompt $1.50 / 1M, completion $9.00 / 1M
+    cost_gemini_35 = calculate_query_cost("gemini", "gemini-3.5-flash", prompt_tokens=1_000_000, completion_tokens=1_000_000)
+    assert round(cost_gemini_35, 3) == 10.5
+    cost_gemini_35_case = calculate_query_cost("GEMINI", "GEMINI-3.5-FLASH", prompt_tokens=1_000_000, completion_tokens=0)
+    assert round(cost_gemini_35_case, 3) == 1.5
+
+    # gemini-2.5-flash (historical baseline): prompt $0.075 / 1M, completion $0.30 / 1M
     cost_gemini = calculate_query_cost("gemini", "gemini-2.5-flash", prompt_tokens=1_000_000, completion_tokens=1_000_000)
     assert round(cost_gemini, 3) == 0.375
 
@@ -289,7 +295,7 @@ def test_query_telemetry_db_persistence_and_failure_fallback():
         "query_text": "Sample query for telemetry test",
         "retrieval_mode": "hybrid_rerank",
         "llm_provider": "gemini",
-        "llm_model": "gemini-2.5-flash",
+        "llm_model": "gemini-3.5-flash",
         "embed_latency_ms": 12.3,
         "search_latency_ms": 8.1,
         "rerank_latency_ms": 35.6,

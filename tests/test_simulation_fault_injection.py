@@ -322,7 +322,7 @@ def test_stream_local_failure_auto_failover_to_gemini_and_recover(sim_env):
     ollama_gen = OllamaGenerator()
 
     fake_gemini = MagicMock()
-    fake_gemini.model_name = "gemini-2.5-flash"
+    fake_gemini.model_name = "gemini-3.5-flash"
     fake_gemini.last_stream_fallback = False
     fake_gemini.stream_generate.return_value = iter(["Gemini ", "failover ", "grounded ", "answer."])
 
@@ -387,7 +387,7 @@ def test_gemini_error_string_cannot_mask_as_live_or_poison_cache(sim_env):
     client: TestClient = sim_env["client"]
 
     class _BadGemini:
-        model_name = "gemini-2.5-flash"
+        model_name = "gemini-3.5-flash"
         last_stream_fallback = False
 
         def generate(self, query: str, context: str) -> str:

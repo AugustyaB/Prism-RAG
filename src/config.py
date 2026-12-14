@@ -207,6 +207,7 @@ class Settings(BaseSettings):
     )
     model_pricing_catalog: dict[str, dict[str, float]] = Field(
         default={
+            "gemini-3.5-flash": {"prompt_per_1m": 1.50, "completion_per_1m": 9.00},
             "gemini-2.5-flash": {"prompt_per_1m": 0.075, "completion_per_1m": 0.30},
             "gpt-oss-20b": {"prompt_per_1m": 0.0, "completion_per_1m": 0.0},
             "llama3": {"prompt_per_1m": 0.0, "completion_per_1m": 0.0},
@@ -244,7 +245,7 @@ class Settings(BaseSettings):
         description="Gemini API key for cloud generation",
     )
     gemini_model: str = Field(
-        default="gemini-2.5-flash",
+        default="gemini-3.5-flash",
         description="Gemini model formulation",
     )
 

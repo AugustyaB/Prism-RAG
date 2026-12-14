@@ -84,7 +84,7 @@ Project-RAG_LLM runs completely offline with **zero cloud dependencies**. It sup
 |---|---|---|
 | **Ollama** | `ollama pull qwen2.5:7b` or `ollama pull llama3.1:8b` | `qwen2.5:7b-instruct` (~5.2GB VRAM) |
 | **LM Studio** | Load model $\to$ Start Server on port `1234` | `qwen2.5-7b-instruct-q4_k_m` |
-| **Cloud Failover** | Paste free Gemini API key into Web Studio sidebar | `gemini-2.5-flash` |
+| **Cloud Failover** | Paste free Gemini API key into Web Studio sidebar | `gemini-3.5-flash` |
 
 > 📖 **Full Hardware & Configuration Guide:** See [docs/LOCAL_LLM_SETUP_GUIDE.md](./docs/LOCAL_LLM_SETUP_GUIDE.md) for step-by-step setup, GPU offload tuning, context sizing, and 3-tier failover mechanics.
 
