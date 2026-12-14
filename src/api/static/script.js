@@ -252,13 +252,45 @@ function updateActiveUserBadge(user) {
   }
   if (badge) {
     badge.innerHTML = `
-      ${SVG_ICONS.user}
       <span class="badge-email" id="current-user-email">${escapeHtml(user.email)}</span>
       <span class="badge-org" id="current-user-org">${escapeHtml(user.org_id)}</span>
       <span class="badge-role ${roleClass}" id="current-user-role">${escapeHtml(roleUpper)}</span>
     `;
   }
   updateProfileDrawer(user);
+}
+
+function renderChatEmptyState(subtitleHtml) {
+  const chatHistory = document.getElementById('chat-history');
+  if (!chatHistory) return;
+  const sub =
+    subtitleHtml ||
+    'Select specific files on the left to narrow retrieval scope, or ask across all accessible documents.';
+  chatHistory.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-emblem">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+          <polyline points="2 17 12 22 22 17"></polyline>
+          <polyline points="2 12 12 17 22 12"></polyline>
+        </svg>
+      </div>
+      <h2>Ask your indexed knowledge</h2>
+      <p>${sub}</p>
+      <div class="starter-prompts" role="group" aria-label="Suggested starter queries">
+        <button type="button" class="starter-prompt-btn" data-prompt="Why does strict majority quorum help prevent split-brain?">Compare quorum &amp; split-brain protection</button>
+        <button type="button" class="starter-prompt-btn" data-prompt="Summarize encryption standards and 90-day key rotation requirements.">Summarize encryption &amp; rotation rules</button>
+        <button type="button" class="starter-prompt-btn" data-prompt="What are the audit retention timelines across policies and logs?">Audit retention policy timelines</button>
+      </div>
+    </div>
+  `;
+}
+
+function syncVisibilityRolesFieldset() {
+  const docVisibility = document.getElementById('doc-visibility');
+  const docRolesFieldset = document.getElementById('doc-roles');
+  if (!docVisibility || !docRolesFieldset) return;
+  docRolesFieldset.classList.toggle('hidden', docVisibility.value !== 'RESTRICTED');
 }
 
 function updateProfileDrawer(user) {
@@ -507,6 +539,7 @@ function applyRolePermissions(user) {
     docVisibility.disabled = !canUpload;
   }
   if (docRolesFieldset) {
+    syncVisibilityRolesFieldset();
     const checkboxes = docRolesFieldset.querySelectorAll('input[type="checkbox"]');
     checkboxes.forEach((cb) => {
       if (cb.value === 'ADMIN') {
@@ -616,6 +649,10 @@ async function loginPersona(personaKey) {
   personaBtns.forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.persona === personaKey);
   });
+  const profileDrawer = document.getElementById('profile-drawer');
+  if (profileDrawer) {
+    profileDrawer.classList.add('hidden');
+  }
 
   const authEnforced = Boolean(state.capabilities && state.capabilities.auth_enabled === true);
   if (isCloudShowcase() || !authEnforced) {
@@ -623,21 +660,9 @@ async function loginPersona(personaKey) {
     state.token = null;
     const statusLabel = isCloudShowcase() ? 'Cloud Showcase' : 'Open Access';
     activateOpenSession(resolveDemoPersonaUser(personaKey), personaKey, statusLabel);
-    const chatHistory = document.getElementById('chat-history');
-    if (chatHistory) {
-      chatHistory.innerHTML = `
-        <div class="empty-state">
-          <div class="icon-pulse">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-          </div>
-          <h2>Ready to analyze</h2>
-          <p>Switched to <strong>${escapeHtml(credentials.label)}</strong> (Tenant: <code>${escapeHtml(state.currentUser.org_id)}</code>, Tier: <code>${escapeHtml(state.currentUser.role)}</code>) in ${escapeHtml(statusLabel)} mode.</p>
-        </div>
-      `;
-    }
+    renderChatEmptyState(
+      `Active persona: <strong>${escapeHtml(credentials.label)}</strong> · Tenant <code>${escapeHtml(state.currentUser.org_id)}</code> · Tier <code>${escapeHtml(state.currentUser.role)}</code>.`
+    );
     await loadDocumentCatalog();
     if (typeof ChatSessionController !== 'undefined' && ChatSessionController.canUseSessions && ChatSessionController.canUseSessions()) {
       await ChatSessionController.syncSession();
@@ -699,21 +724,9 @@ async function loginPersona(personaKey) {
     );
 
     // Visually indicate tenant context switch in workspace
-    const chatHistory = document.getElementById('chat-history');
-    if (chatHistory) {
-      chatHistory.innerHTML = `
-        <div class="empty-state">
-          <div class="icon-pulse">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-          </div>
-          <h2>Ready to analyze</h2>
-          <p>Switched to <strong>${escapeHtml(credentials.label)}</strong> (Tenant: <code>${escapeHtml(state.currentUser.org_id)}</code>, Tier: <code>${escapeHtml(state.currentUser.role)}</code>).</p>
-        </div>
-      `;
-    }
+    renderChatEmptyState(
+      `Active persona: <strong>${escapeHtml(credentials.label)}</strong> · Tenant <code>${escapeHtml(state.currentUser.org_id)}</code> · Tier <code>${escapeHtml(state.currentUser.role)}</code>.`
+    );
 
     await loadDocumentCatalog();
 
@@ -3416,7 +3429,9 @@ const ChatSessionController = {
     }
 
     if (displayTitle) {
-      displayTitle.textContent = `${this.sessionTitle} (${shortId})`;
+      displayTitle.textContent = this.activeSessionId
+        ? `${this.sessionTitle} (${shortId})`
+        : this.sessionTitle;
     }
 
     if (turnCounter) {
@@ -3562,21 +3577,9 @@ const ChatSessionController = {
   },
 
   resetChatHistoryUI() {
-    const chatHistory = document.getElementById('chat-history');
-    if (!chatHistory) return;
-
-    chatHistory.innerHTML = `
-      <div class="empty-state">
-        <div class="icon-pulse">
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-        </div>
-        <h2>Ready to analyze</h2>
-        <p>Upload a document and ask questions to begin grounded retrieval.</p>
-      </div>
-    `;
+    renderChatEmptyState(
+      'Select specific files on the left to narrow retrieval scope, or ask across all accessible documents.'
+    );
   },
 
   onQueryCompleted(data) {
@@ -3701,25 +3704,24 @@ function applyCapabilitiesUI() {
 
   const title = document.querySelector('.brand-title-row h1');
   if (title) {
-    title.textContent = staticMode ? 'Prism-RAG Cloud Showcase' : 'Prism-RAG Enterprise Studio';
+    title.textContent = staticMode ? 'Prism-RAG' : 'Prism-RAG Enterprise Studio';
   }
 
   const streamPill = document.getElementById('streaming-indicator');
   if (streamPill) {
     const label = streamPill.querySelector('.stream-label');
     if (label) {
-      label.textContent = staticMode ? 'Client Showcase Active' : 'SSE Stream Active';
+      label.textContent = staticMode ? 'Client Showcase' : 'SSE Stream Active';
     }
   }
 
   if (staticMode) {
-    state.provider = 'gemini';
-    document.querySelectorAll('#provider-selector .toggle-btn[data-provider]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.provider === 'gemini');
-    });
+    selectProviderEngine('gemini');
     const modelBadge = document.getElementById('active-model-badge');
     if (modelBadge) modelBadge.textContent = 'gemini-3.5-flash';
   }
+
+  syncVisibilityRolesFieldset();
 
   if (state.currentUser) {
     applyRolePermissions(state.currentUser);
@@ -3781,7 +3783,10 @@ function selectProviderEngine(providerName) {
   if (!providerName) return;
   state.provider = providerName;
   document.querySelectorAll('#provider-selector .toggle-btn[data-provider]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.provider === providerName);
+    const isMatch = b.dataset.provider === providerName;
+    b.classList.toggle('active', isMatch);
+    const radio = b.querySelector('input[type="radio"]');
+    if (radio) radio.checked = isMatch;
   });
 }
 
@@ -3865,9 +3870,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const modeBtns = document.querySelectorAll('#mode-selector .pill-btn[data-mode]');
   const providerBtns = document.querySelectorAll('#provider-selector .toggle-btn[data-provider]');
   const personaBtns = document.querySelectorAll('.persona-btn[data-persona]');
-  const personaSwitcher = document.getElementById('persona-switcher');
-  const scrollLeftBtn = document.getElementById('persona-scroll-left');
-  const scrollRightBtn = document.getElementById('persona-scroll-right');
+  const docVisibility = document.getElementById('doc-visibility');
   const queryForm = document.getElementById('query-form');
   const queryInput = document.getElementById('query-input');
   const sendBtn = document.getElementById('send-btn');
@@ -3879,7 +3882,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const resetMetricsBtn = document.getElementById('reset-metrics-btn');
   const drawerBackdrop = metricsDrawer ? metricsDrawer.querySelector('.drawer-backdrop') : null;
 
-  // 1. Persona Switcher Buttons & Scroll Controls
+  if (docVisibility) {
+    docVisibility.addEventListener('change', () => syncVisibilityRolesFieldset());
+    syncVisibilityRolesFieldset();
+  }
+
+  // 1. Persona Switcher Controls
   personaBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const personaKey = btn.dataset.persona;
@@ -3888,18 +3896,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
   });
-
-  if (scrollLeftBtn && personaSwitcher) {
-    scrollLeftBtn.addEventListener('click', () => {
-      personaSwitcher.scrollBy({ left: -200, behavior: 'smooth' });
-    });
-  }
-
-  if (scrollRightBtn && personaSwitcher) {
-    scrollRightBtn.addEventListener('click', () => {
-      personaSwitcher.scrollBy({ left: 200, behavior: 'smooth' });
-    });
-  }
 
   // 2. Retrieval Mode Pills
   modeBtns.forEach((btn) => {
@@ -3984,25 +3980,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // 6. Clear Chat History
-  const clearChatBtn = document.getElementById('clear-chat-btn');
-  if (clearChatBtn) {
-    clearChatBtn.addEventListener('click', () => {
-      const chatHistory = document.getElementById('chat-history');
-      if (chatHistory) {
-        chatHistory.innerHTML = `
-          <div class="empty-state">
-            <div class="icon-pulse">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-            </div>
-            <h2>Ready to analyze</h2>
-            <p>Chat history cleared. Upload a document or ask questions to begin grounded retrieval.</p>
-          </div>
-        `;
-      }
+  // 6. Starter Prompt Chips (Event Delegation)
+  const chatHistoryEl = document.getElementById('chat-history');
+  if (chatHistoryEl) {
+    chatHistoryEl.addEventListener('click', async (e) => {
+      const starterBtn = e.target.closest('.starter-prompt-btn[data-prompt]');
+      if (!starterBtn) return;
+      const promptText = starterBtn.dataset.prompt || '';
+      if (!promptText.trim()) return;
+      await submitGroundedQuery(promptText);
     });
   }
 
@@ -4255,7 +4241,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       const badge = document.getElementById('active-user-badge');
       if (badge) {
         badge.innerHTML = `
-          ${SVG_ICONS.user}
           <span class="badge-email">Signed Out</span>
         `;
       }

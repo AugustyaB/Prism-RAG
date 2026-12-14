@@ -75,6 +75,7 @@ def run_audit():
 
         persona_results = []
         for p_id, label, role, org in personas:
+            page.locator("#user-profile-btn").click()
             btn = page.locator(f".persona-btn[data-persona='{p_id}']")
             assert btn.count() > 0, f"Persona button for {p_id} not found"
             btn.click()
@@ -105,6 +106,7 @@ def run_audit():
         print(f"[AUDIT] Verified {len(persona_results)} personas and RBAC rules.")
 
         # Switch back to default Admin
+        page.locator("#user-profile-btn").click()
         page.locator(".persona-btn[data-persona='admin_default']").click()
         page.wait_for_timeout(600)
         page.screenshot(path=str(SCREENSHOTS_DIR / "02_admin_persona_active.png"), full_page=True)
@@ -262,8 +264,8 @@ def run_audit():
             client_width = page.evaluate("document.documentElement.clientWidth")
             has_horizontal_overflow = scroll_width > client_width
 
-            # Check persona switcher visibility
-            switcher_box = page.locator(".persona-switcher").bounding_box()
+            # Check account trigger bounds
+            switcher_box = page.locator("#user-profile-btn").bounding_box()
 
             REPORT["responsive_checks"][vp_name] = {
                 "viewport": f"{w}x{h}",

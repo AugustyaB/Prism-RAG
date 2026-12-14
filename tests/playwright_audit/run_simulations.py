@@ -324,12 +324,14 @@ def run_mode_a_vercel_mirror(playwright: Any) -> dict[str, Any]:
         assert page.locator("#file-input").get_attribute("accept") == ".pdf,.txt,.md"
 
         # Verify visual persona switching never disables upload or triggers auth gating
+        page.locator("#user-profile-btn").click()
         page.locator('.persona-btn[data-persona="viewer_default"]').click()
         page.wait_for_timeout(200)
         assert page.locator("#drop-zone").get_attribute("aria-disabled") == "false"
         assert page.locator("#login-gate-overlay").evaluate(
             "el => el.classList.contains('hidden')"
         ), "Visual persona preview must not show blocking login gate"
+        page.locator("#user-profile-btn").click()
         page.locator('.persona-btn[data-persona="admin_default"]').click()
         page.wait_for_timeout(200)
 
