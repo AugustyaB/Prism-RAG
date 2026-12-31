@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "",
-  "outputDirectory": "src/api/static",
+  "buildCommand": "node scripts/build-showcase.cjs",
+  "outputDirectory": "dist",
   "cleanUrls": true
 }

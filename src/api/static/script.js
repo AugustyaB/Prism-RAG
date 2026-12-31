@@ -4298,6 +4298,10 @@ function detectCloudShowcase() {
 }
 
 async function probeBackendCapabilities() {
+  if (document.querySelector('meta[name="prism-mode"]')?.content === 'static_showcase') {
+    return enableStaticShowcase();
+  }
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 2500);
   try {
@@ -4305,8 +4309,11 @@ async function probeBackendCapabilities() {
       cache: 'no-store',
       signal: controller.signal,
     });
+    // Only an absent endpoint signals the legacy static file server.
+    if (res.status === 404) return enableStaticShowcase();
+    if (!res.ok) throw new Error('Capability request failed (HTTP ' + res.status + ')');
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    if (res.ok && contentType.includes('application/json')) {
+    if (contentType.includes('application/json')) {
       const caps = await safeParseJson(res);
       if (caps && typeof caps.mode === 'string') {
         state.capabilities = {
@@ -4323,13 +4330,13 @@ async function probeBackendCapabilities() {
         return state.capabilities;
       }
     }
-  } catch (err) {
-    console.warn('Capability probe fallback to static showcase:', err);
+    throw new Error('Invalid capability response');
   } finally {
     clearTimeout(timeoutId);
   }
+}
 
-  // Fallback on 404 / non-JSON / timeout -> deterministic static showcase mode
+function enableStaticShowcase() {
   state.capabilities = {
     mode: 'static_showcase',
     auth_enabled: false,
@@ -5311,7 +5318,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     },
   };
 
-  await probeBackendCapabilities();
+  try {
+    await probeBackendCapabilities();
+  } catch (err) {
+    console.error('Backend initialization failed:', err);
+    const message = document.createElement('p');
+    message.setAttribute('role', 'alert');
+    message.textContent = 'Unable to connect to the server. Check your connection or sign-in and reload.';
+    document.body.replaceChildren(message);
+    return;
+  }
   applyCapabilitiesUI();
   ChatSessionController.init();
   await LoginGateController.init();

@@ -1,14 +1,14 @@
-# Prism-RAG — Enterprise Knowledge Intelligence & Agentic RAG Platform
+# Prism-RAG
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-18181b.svg)](https://www.python.org/)
 [![Live Web Showcase](https://img.shields.io/badge/Vercel-Cloud_Showcase-10b981.svg)](https://prism-rag-seven.vercel.app/)
 
-An enterprise-grade, self-hosted, GPU-accelerated **Agentic Retrieval-Augmented Generation (RAG)** platform built with **Python, FastAPI, Qdrant Hybrid Search, SQLAlchemy, PyMuPDF, EasyOCR, and SentenceTransformers**.
+Ask questions about scanned and digital PDFs, then follow each citation back to its source page. The self-hosted Python service combines keyword and vector search in Qdrant, reranks passages and can decline to answer when the evidence is weak.
 
-Designed to ingest massive, heterogeneous enterprise documents (technical manuals, financial reports, compliance standards, and scanned forms), index them with **Parent-Child Chunking, Dense + Sparse BM25 Hybrid Search & Cross-Encoder Reranking**, operate a **Pure-Python Agentic State Machine (Multi-Query RRF, CRAG Self-Reflection & Tool Dispatcher)**, manage **Persistent Conversational Sessions**, enforce **Multi-Tenant JWT Authentication & Pre-Retrieval RBAC**, and provide an interactive **Multi-Turn Web Studio UI** adhering strictly to the **Titanium Obsidian & Emerald** design system.
+[Try the browser demo](https://prism-rag-seven.vercel.app/) and choose **Compare quorum & split-brain protection**. Expand the reasoning trace to inspect the search steps. The demo searches a bundled index in your browser. Its timings measure local retrieval and exclude model inference.
 
----
+![A sample answer with cited pages and the expanded search trace](docs/images/cited-answer.png)
 
 ## Core Architecture & Features
 
@@ -64,17 +64,15 @@ Designed to ingest massive, heterogeneous enterprise documents (technical manual
 
 ---
 
-## Documentation Map
+## Documentation
 
-* **Architecture & 5-Layer × 6-Section Matrix**: [FLOW.md](./FLOW.md)
-* **Local LLM Setup & Sizing Guide**: [docs/LOCAL_LLM_SETUP_GUIDE.md](./docs/LOCAL_LLM_SETUP_GUIDE.md)
-* **Architectural Decision Records (ADRs 001–010)**: [DECISIONS.md](./DECISIONS.md) / [.gsd/DECISION.md](./.gsd/DECISION.md)
-* **Project Specification**: [.gsd/SPEC.md](./.gsd/SPEC.md)
-* **Milestone Roadmap**: [.gsd/ROADMAP.md](./.gsd/ROADMAP.md)
-* **Active Phase XML Plan**: [.gsd/ACTIVE_PLAN.md](./.gsd/ACTIVE_PLAN.md)
-* **Project State & Pulse Log**: [.gsd/STATE.md](./.gsd/STATE.md) & [.gsd/PULSE.md](./.gsd/PULSE.md)
+- [Architecture and data flow](./FLOW.md)
+- [Local model setup and hardware requirements](./docs/LOCAL_LLM_SETUP_GUIDE.md)
+- [Architecture decisions](./DECISIONS.md)
 
----
+### Static demo
+
+Run `node scripts/build-showcase.cjs` and serve `dist/` with a static web server. The generated page selects the local index at startup. FastAPI serves the original page and negotiates capabilities with the backend.
 
 ## Local LLM Setup & Sizing
 
