@@ -5,7 +5,8 @@ data/
 logs/
 tests/
 docs/
-scripts/
+scripts/*
+!scripts/build-showcase.cjs
 src/agents/
 src/auth/
 src/database/
